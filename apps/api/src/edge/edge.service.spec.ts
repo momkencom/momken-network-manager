@@ -16,7 +16,7 @@ describe("EdgeService enrollment lifecycle", () => {
 
   beforeEach(() => {
     sites = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
-    connectors = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
+    connectors = { find: jest.fn(), findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
     tokens = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x), createQueryBuilder: jest.fn() };
     audit = { create: jest.fn(x => x), save: jest.fn(async x => x) };
     dataSource = { transaction: jest.fn() };
