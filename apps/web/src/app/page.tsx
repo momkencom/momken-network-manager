@@ -175,12 +175,12 @@ export default function DashboardPage() {
         <section className="management-grid">
           <article className="info-panel">
             <div className="panel-title"><div><h3>إضافة موقع جديد</h3><p>أنشئ موقعاً لربط أجهزة الشبكة به</p></div><Plus size={18}/></div>
-            <form className="form-stack compact" onSubmit={createSite}>
+            {user.role !== "viewer" ? <form className="form-stack compact" onSubmit={createSite}>
               <label>اسم الموقع<input value={siteName} onChange={e=>setSiteName(e.target.value)} required minLength={2} maxLength={120} placeholder="المركز الرئيسي" /></label>
               <label>المعرّف المختصر<input value={siteSlug} onChange={e=>setSiteSlug(e.target.value)} required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="main-office" dir="ltr" /></label>
               <label>الموقع الجغرافي <span className="optional-label">اختياري</span><input value={siteLocation} onChange={e=>setSiteLocation(e.target.value)} maxLength={240} placeholder="صنعاء، اليمن" /></label>
               <button className="primary-button" disabled={busy}>حفظ الموقع</button>
-            </form>
+            </form> : <div className="empty-state">حسابك بصلاحية مشاهدة فقط ولا يمكنه إنشاء المواقع.</div>}
           </article>
           <article className="info-panel list-panel">
             <div className="panel-title"><div><h3>المواقع المسجلة</h3><p>{sites.length} موقع</p></div></div>
@@ -191,12 +191,12 @@ export default function DashboardPage() {
         <section className="management-grid">
           <article className="info-panel">
             <div className="panel-title"><div><h3>تسجيل موصل جديد</h3><p>أنشئ رمز تسجيل لمرة واحدة</p></div><Plus size={18}/></div>
-            <form className="form-stack compact" onSubmit={createConnector}>
+            {user.role === "admin" ? <form className="form-stack compact" onSubmit={createConnector}>
               <label>اسم الموصل<input value={connectorName} onChange={e=>setConnectorName(e.target.value)} required minLength={2} maxLength={120} placeholder="بوابة الموقع الرئيسي" /></label>
               <label>الموقع المرتبط<select value={connectorSiteId} onChange={e=>setConnectorSiteId(e.target.value)} required><option value="">اختر الموقع</option>{sites.map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>
               <label>نوع الموصل<select value={connectorKind} onChange={e=>setConnectorKind(e.target.value as typeof connectorKind)}><option value="linux_go">Linux / Go Connector</option><option value="mikrotik_routeros">MikroTik RouterOS Agent</option></select></label>
               <button className="primary-button" disabled={busy || sites.length === 0}>إنشاء رمز التسجيل</button>
-            </form>
+            </form> : <div className="empty-state">يتطلب إنشاء الموصل صلاحية مدير المؤسسة.</div>}
             {bootstrap && <div className="token-panel"><strong>رمز تسجيل لمرة واحدة</strong><p>انسخه الآن. لن يظهر مرة أخرى بعد مغادرة هذه الشاشة.</p><code dir="ltr">{bootstrap.bootstrapToken}</code><button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(bootstrap.bootstrapToken); }}>نسخ الرمز</button><small>الصلاحية: {Math.floor(bootstrap.expiresInSeconds / 60)} دقيقة · الموصل: {bootstrap.connector.name}</small><button className="text-button" onClick={()=>setBootstrap(null)}>إخفاء الرمز</button></div>}
           </article>
           <article className="info-panel list-panel">

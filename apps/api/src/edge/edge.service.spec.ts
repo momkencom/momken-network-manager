@@ -33,8 +33,12 @@ describe("EdgeService enrollment lifecycle", () => {
     );
     expect(connectors.find).toHaveBeenCalledWith(expect.objectContaining({
       where: { tenantId, siteId: "site-1" },
-      order: { createdAt: "DESC" }
+      order: { createdAt: "DESC" },
+      select: expect.arrayContaining(["id", "tenantId", "siteId", "name", "kind", "status"])
     }));
+    const selectedFields = connectors.find.mock.calls[0][0].select;
+    expect(selectedFields).not.toContain("certificateSerialNumber");
+    expect(selectedFields).not.toContain("certificateExpiresAt");
     expect(result).toEqual([{ id: connectorId, tenantId, siteId: "site-1", name: "Edge A", kind: "linux_go", status: "active" }]);
   });
 
