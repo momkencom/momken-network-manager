@@ -9,18 +9,18 @@ private API service. PostgreSQL, Redis, and the API have no published host ports
 1. Use the existing Coolify project "Momken Network Manager" and its "production" environment.
 2. Create a Docker Compose application from https://github.com/momkencom/momken-network-manager.
 3. Select the main branch after this deployment PR has been reviewed and merged.
-4. Set the Compose file path to deploy/compose.production.yaml.
+4. Set Base Directory to /deploy and Docker Compose Location to /compose.production.yaml.
 5. Configure https://mnm.momken.com for service "web", port 3000.
 6. Point the DNS A/AAAA record for mnm.momken.com to the Coolify server. DNS is not changed by this repository.
 
-## Required Coolify runtime variables
+## Secrets and runtime configuration
 
-Generate these in Coolify's encrypted environment settings. Do not commit them.
+Coolify generates and stores the database, Redis, and JWT secrets through its
+built-in SERVICE_USER_* and SERVICE_PASSWORD_64_* variables. The Compose file
+references these variables in both the backing services and the API; do not
+replace them with committed literals.
 
-- POSTGRES_PASSWORD: long random password using URI-safe characters (hex is recommended).
-- REDIS_PASSWORD: long random password.
-- JWT_SECRET: at least 32 random bytes, encoded as hex or base64.
-- JWT_ACCESS_TOKEN_TTL: optional; defaults to 900 seconds.
+JWT_ACCESS_TOKEN_TTL is optional and defaults to 900 seconds.
 
 Do not expose PostgreSQL, Redis, or the API directly to the public Internet. The API
 runs database migrations before starting the HTTP listener. PostgreSQL and Redis

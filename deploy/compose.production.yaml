@@ -4,12 +4,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: mnm
-      POSTGRES_USER: mnm
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}
+      POSTGRES_USER: ${SERVICE_USER_POSTGRES}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
     volumes:
       - mnm-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mnm -d mnm"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d mnm"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -19,7 +19,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in Coolify}
+      REDIS_PASSWORD: ${SERVICE_PASSWORD_64_REDIS}
     command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
     volumes:
       - mnm-redis:/data
@@ -39,10 +39,10 @@ services:
       NODE_ENV: production
       PORT: "3001"
       DB_TYPE: postgres
-      DATABASE_URL: postgres://mnm:${POSTGRES_PASSWORD}@postgres:5432/mnm
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in Coolify}
+      DATABASE_URL: postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_64_POSTGRES}@postgres:5432/mnm
+      JWT_SECRET: ${SERVICE_PASSWORD_64_JWT}
       JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-900}
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      REDIS_URL: redis://:${SERVICE_PASSWORD_64_REDIS}@redis:6379
     depends_on:
       postgres:
         condition: service_healthy
