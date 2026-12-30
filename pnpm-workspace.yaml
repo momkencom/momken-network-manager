@@ -1,8 +1,0 @@
-packages:
-  - "apps/*"
-  - "packages/*"
-
-# Explicitly allow the native install/build steps required by the selected drivers.
-onlyBuiltDependencies:
-  - argon2
-  - better-sqlite3
