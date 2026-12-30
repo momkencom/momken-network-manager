@@ -5,7 +5,7 @@ import { AuditEvent, Membership, Tenant, User } from "../database/entities";
 import { AuthService } from "./auth.service";
 import { PasswordService } from "./password.service";
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env.DATABASE_URL ?? "";
 const authSuite = databaseUrl ? describe : describe.skip;
 
 authSuite("AuthService PostgreSQL integration", () => {
