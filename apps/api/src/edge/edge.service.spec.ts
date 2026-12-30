@@ -25,6 +25,19 @@ describe("EdgeService enrollment lifecycle", () => {
     } as any);
   });
 
+  it("lists only safe connector fields within the authenticated tenant and optional site", async () => {
+    connectors.find.mockResolvedValue([{ id: connectorId, tenantId, siteId: "site-1", name: "Edge A", kind: "linux_go", status: "active" }]);
+    const result = await service.listConnectors(
+      { tenantId, userId: "user-1", email: "a@example.com", role: "viewer" },
+      "site-1"
+    );
+    expect(connectors.find).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId, siteId: "site-1" },
+      order: { createdAt: "DESC" }
+    }));
+    expect(result).toEqual([{ id: connectorId, tenantId, siteId: "site-1", name: "Edge A", kind: "linux_go", status: "active" }]);
+  });
+
   it("creates a tenant-scoped site and audits it", async () => {
     sites.findOneBy.mockResolvedValue(null);
     const site = await service.createSite(
