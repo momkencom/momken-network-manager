@@ -6,3 +6,4 @@ export * from "./site.entity";
 export * from "./edge-connector.entity";
 export * from "./connector-enrollment-token.entity";
 export * from "./network-device.entity";
+export * from "./telemetry-sample.entity";
