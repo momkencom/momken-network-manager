@@ -8,6 +8,7 @@ Vendor-agnostic cloud management for wireless Internet service providers (WISPs)
 - **API:** NestJS modular monolith with TypeORM.
 - **Identity:** Tenant registration, tenant-scoped login, Argon2id password hashing, short-lived JWT access tokens and role-based access control.
 - **Edge onboarding:** Tenant-scoped sites, connector registration, expiring one-time bootstrap tokens and replay-safe enrollment state.
+- **Device inventory:** Tenant-scoped vendor-neutral device records, site/connector binding and explicit unknown status until real telemetry arrives.
 - **Databases:** PostgreSQL production default; selectable MySQL, MariaDB and SQLite providers.
 - **Edge runtime:** Go connector skeleton with graceful shutdown and health endpoint.
 - **Infrastructure:** Local PostgreSQL, Redis and MQTT via Docker Compose.
@@ -35,6 +36,10 @@ pnpm dev:web
 - Register connector: `POST /api/sites/connectors` (admin; returns one-time bootstrap token)
 - Redeem bootstrap token: `POST /api/edge/enroll` (public, one-time token)
 - Revoke connector: `POST /api/edge/connectors/:id/revoke` (admin)
+- List devices: `GET /api/devices` (optional `siteId` query)
+- Register device: `POST /api/devices` (admin or operator)
+
+Device vendors: `mikrotik`, `ubiquiti`, `tp_link`, `totolink`, `generic_snmp`. New devices remain `unknown` until real observations arrive; the inventory API does not accept device credentials.
 
 Connector enrollment JSON: `bootstrapToken` and optional `agentVersion`. Site creation JSON: `name`, `slug`, optional `location`. Connector creation JSON: `name`, `siteId`, `kind` (`linux_go` or `mikrotik_routeros`).
 
