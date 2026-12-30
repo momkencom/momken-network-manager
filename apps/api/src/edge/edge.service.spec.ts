@@ -20,7 +20,9 @@ describe("EdgeService enrollment lifecycle", () => {
     tokens = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x), createQueryBuilder: jest.fn() };
     audit = { create: jest.fn(x => x), save: jest.fn(async x => x) };
     dataSource = { transaction: jest.fn() };
-    service = new EdgeService(dataSource, sites, connectors, tokens, audit);
+    service = new EdgeService(dataSource, sites, connectors, tokens, audit, {
+      issueConnectorCertificate: jest.fn()
+    } as any);
   });
 
   it("creates a tenant-scoped site and audits it", async () => {
