@@ -1,0 +1,28 @@
+import type { TypeOrmModuleOptions } from "@nestjs/typeorm";
+
+export function databaseOptions(): TypeOrmModuleOptions {
+  const common = {
+    autoLoadEntities: true,
+    synchronize: false,
+    logging: process.env.NODE_ENV !== "production"
+  };
+  const type = process.env.DB_TYPE ?? "postgres";
+  const url = process.env.DATABASE_URL;
+
+  switch (type) {
+    case "postgres":
+      return { ...common, type: "postgres", url } as TypeOrmModuleOptions;
+    case "mysql":
+      return { ...common, type: "mysql", url } as TypeOrmModuleOptions;
+    case "mariadb":
+      return { ...common, type: "mariadb", url } as TypeOrmModuleOptions;
+    case "sqlite":
+      return {
+        ...common,
+        type: "better-sqlite3",
+        database: process.env.SQLITE_PATH ?? "./data/mnm.sqlite"
+      } as TypeOrmModuleOptions;
+    default:
+      throw new Error(`Unsupported DB_TYPE: ${type}`);
+  }
+}
