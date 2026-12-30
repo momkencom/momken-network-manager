@@ -1,10 +1,13 @@
 /// <reference types="vitest/config" />
-import path from 'path'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { playwright } from '@vitest/browser-playwright'
+
+const appDir = path.dirname(fileURLToPath(import.meta.url))
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -20,7 +23,7 @@ export default defineConfig({
   preview: { host: '0.0.0.0', port: 3000 },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(appDir, './src'),
     },
   },
   // A cached optimizer skips the scan, so a new test file's deps reload Vite mid-run.
