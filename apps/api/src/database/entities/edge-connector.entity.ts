@@ -15,5 +15,8 @@ export class EdgeConnector {
   @Column({ name: "agent_version", type: "varchar", length: 40, nullable: true }) agentVersion!: string | null;
   @Column({ name: "last_heartbeat_at", type: "timestamp", nullable: true }) lastHeartbeatAt!: Date | null;
   @Column({ name: "enrolled_at", type: "timestamp", nullable: true }) enrolledAt!: Date | null;
+  @Column({ name: "certificate_serial_number", type: "varchar", length: 128, nullable: true }) certificateSerialNumber!: string | null;
+  @Column({ name: "certificate_expires_at", type: "timestamp", nullable: true }) certificateExpiresAt!: Date | null;
+  @Column({ name: "certificate_issued_at", type: "timestamp", nullable: true }) certificateIssuedAt!: Date | null;
   @CreateDateColumn({ name: "created_at", type: "timestamp" }) createdAt!: Date;
 }

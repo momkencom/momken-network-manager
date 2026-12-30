@@ -16,4 +16,6 @@ export class CreateConnectorDto {
 export class EnrollConnectorDto {
   @IsString() @Length(40, 128) bootstrapToken!: string;
   @IsOptional() @IsString() @Length(1, 40) agentVersion?: string;
+  @IsOptional() @IsString() @Length(100, 16384) @Matches(/^-----BEGIN (?:NEW )?CERTIFICATE REQUEST-----[\s\S]+-----END (?:NEW )?CERTIFICATE REQUEST-----\s*$/)
+  csr?: string;
 }
