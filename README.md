@@ -17,7 +17,7 @@ Vendor-agnostic cloud management for wireless Internet service providers (WISPs)
 
 Open the Next.js app to register a tenant or sign in. The workspace loads tenant-scoped sites and connectors from the API and supports site creation and connector enrollment. A bootstrap token is displayed only in the creation response and in the current page memory; copy it before dismissing the panel.
 
-Set `CORS_ORIGIN` to the exact frontend origin (comma-separated for multiple trusted origins) and `NEXT_PUBLIC_API_URL` to the API base URL. Do not use wildcard CORS origins.
+Set `CORS_ORIGIN` in the repository-root `.env` to the exact frontend origin (comma-separated for multiple trusted origins). Copy `apps/web/.env.example` to `apps/web/.env.local` and set `NEXT_PUBLIC_API_URL` to the API base URL. Do not use wildcard CORS origins.
 
 ## Start locally
 
