@@ -2,7 +2,7 @@
 
 MNM is a modular control plane with outbound edge connectivity.
 
-- **Web:** Next.js App Router; browser clients never connect directly to customer networks.
+- **Web:** Vite + React SPA using TanStack Router and the shadcn-admin UI foundation; Nginx serves static assets and proxies same-origin `/api` requests to NestJS. Browser clients never connect directly to customer networks.
 - **API:** NestJS modular monolith; tenant context is resolved server-side.
 - **Edge:** Go connector initiates outbound authenticated sessions from each customer site.
 - **Messaging:** MQTT is the target transport; local Compose broker is development-only.

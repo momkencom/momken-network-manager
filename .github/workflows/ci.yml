@@ -45,6 +45,8 @@ jobs:
         run: pnpm --filter @mnm/api migration:run
         timeout-minutes: 3
       - run: pnpm typecheck
+      - name: Install Chromium for browser tests
+        run: pnpm --filter @mnm/web exec playwright install chromium --with-deps
       - run: pnpm test
       - run: pnpm build
       - name: Validate production Compose configuration
@@ -60,17 +62,17 @@ jobs:
         run: docker build --file apps/web/Dockerfile --tag mnm-web:ci .
       - name: Smoke test production web container
         run: |
-          docker run -d --name mnm-web-smoke mnm-web:ci
-          trap 'docker rm -f mnm-web-smoke >/dev/null 2>&1 || true' EXIT
+          docker network create mnm-smoke
+          trap 'docker rm -f mnm-web-smoke mnm-smoke-api >/dev/null 2>&1 || true; docker network rm mnm-smoke >/dev/null 2>&1 || true' EXIT
+          docker run -d --name mnm-smoke-api --network mnm-smoke --network-alias api nginx:stable-alpine
+          docker run -d --name mnm-web-smoke --network mnm-smoke mnm-web:ci
           for attempt in $(seq 1 30); do
             status="$(docker inspect --format '{{.State.Health.Status}}' mnm-web-smoke 2>/dev/null || true)"
             if [ "$status" = "healthy" ]; then
+              docker exec mnm-web-smoke wget -qO- http://127.0.0.1/ >/dev/null
               exit 0
             fi
-            if [ "$status" = "unhealthy" ]; then
-              docker logs mnm-web-smoke
-              exit 1
-            fi
+            if [ "$status" = "unhealthy" ]; then docker logs mnm-web-smoke; exit 1; fi
             sleep 2
           done
           docker logs mnm-web-smoke

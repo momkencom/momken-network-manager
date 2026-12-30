@@ -56,19 +56,12 @@ services:
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: /api
-        API_INTERNAL_URL: http://api:3001
     restart: unless-stopped
-    environment:
-      NODE_ENV: production
-      PORT: "3000"
-      HOSTNAME: 0.0.0.0
     depends_on:
       api:
         condition: service_healthy
     expose:
-      - "3000"
+      - "80"
     networks: [mnm-internal]
 
 volumes:
