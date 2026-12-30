@@ -1,3 +1,19 @@
 import type { NextConfig } from "next";
-const nextConfig: NextConfig = { output: "standalone", poweredByHeader: false, reactStrictMode: true };
+
+const nextConfig: NextConfig = {
+  output: "standalone",
+  poweredByHeader: false,
+  reactStrictMode: true,
+  async rewrites() {
+    const apiOrigin = process.env.API_INTERNAL_URL;
+    if (!apiOrigin) return [];
+    return [
+      {
+        source: "/api/:path*",
+        destination: \`\${apiOrigin}/api/:path*\`
+      }
+    ];
+  }
+};
+
 export default nextConfig;

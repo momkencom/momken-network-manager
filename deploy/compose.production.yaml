@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mnm
+      POSTGRES_USER: mnm
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}
+    volumes:
+      - mnm-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mnm -d mnm"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [mnm-internal]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: \${REDIS_PASSWORD:?Set REDIS_PASSWORD in Coolify}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \\"$$REDIS_PASSWORD\\""]
+    volumes:
+      - mnm-redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \\"$$REDIS_PASSWORD\\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [mnm-internal]
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DB_TYPE: postgres
+      DATABASE_URL: postgres://mnm:\${POSTGRES_PASSWORD}@postgres:5432/mnm
+      JWT_SECRET: \${JWT_SECRET:?Set JWT_SECRET in Coolify}
+      JWT_ACCESS_TOKEN_TTL: \${JWT_ACCESS_TOKEN_TTL:-900}
+      REDIS_URL: redis://:\${REDIS_PASSWORD}@redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "3001"
+    networks: [mnm-internal]
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: /api
+        API_INTERNAL_URL: http://api:3001
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - "3000"
+    networks: [mnm-internal]
+
+volumes:
+  mnm-postgres:
+  mnm-redis:
+
+networks:
+  mnm-internal:
+    driver: bridge
