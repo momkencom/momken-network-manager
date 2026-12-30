@@ -1,9 +1,9 @@
 import type { TypeOrmModuleOptions } from "@nestjs/typeorm";
-import { AuditEvent, Membership, Tenant, User } from "./entities";
+import { AuditEvent, ConnectorEnrollmentToken, EdgeConnector, Membership, Site, Tenant, User } from "./entities";
 
 export function databaseOptions(): TypeOrmModuleOptions {
   const common = {
-    entities: [Tenant, User, Membership, AuditEvent],
+    entities: [Tenant, User, Membership, AuditEvent, Site, EdgeConnector, ConnectorEnrollmentToken],
     autoLoadEntities: true,
     synchronize: false,
     migrationsRun: false,

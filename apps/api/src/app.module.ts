@@ -6,10 +6,11 @@ import { JwtAuthGuard } from "./auth/jwt-auth.guard";
 import { RolesGuard } from "./auth/roles.guard";
 import { AppController } from "./app.controller";
 import { databaseOptions } from "./database/database.options";
+import { EdgeModule } from "./edge/edge.module";
 import { TenantModule } from "./tenant/tenant.module";
 
 @Module({
-  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuthModule, TenantModule],
+  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuthModule, TenantModule, EdgeModule],
   controllers: [AppController],
   providers: [
     { provide: APP_GUARD, useExisting: JwtAuthGuard },
