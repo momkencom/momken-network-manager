@@ -11,8 +11,27 @@ concurrency:
   cancel-in-progress: true
 jobs:
   node:
-    name: Node.js workspace
+    name: Node.js workspace and PostgreSQL migrations
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: mnm
+          POSTGRES_USER: mnm
+          POSTGRES_PASSWORD: mnm_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mnm -d mnm"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DB_TYPE: postgres
+      DATABASE_URL: postgres://mnm:mnm_test_only@localhost:5432/mnm
+      JWT_SECRET: ci-only-secret-that-is-at-least-thirty-two-characters
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -22,6 +41,7 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @mnm/api migration:run
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
