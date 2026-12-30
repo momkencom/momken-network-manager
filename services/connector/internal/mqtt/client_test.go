@@ -8,7 +8,6 @@ import (
 	"math/big"
 	"net/url"
 	"testing"
-	"crypto/tls"
 	"time"
 )
 
@@ -43,12 +42,7 @@ func TestVerifyConnectorIdentityRequiresCNAndSPIFFEURI(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	cert, err := x509.ParseCertificate(der)
 	if err != nil { t.Fatal(err) }
-	if err := verifyConnectorIdentity(structTLSState(cert), "c-123"); err != nil { t.Fatalf("valid identity rejected: %v", err) }
-	if err := verifyConnectorIdentity(structTLSState(cert), "other"); err == nil { t.Fatal("mismatched connector ID accepted") }
+	if err := verifyConnectorCertificate(cert, "c-123"); err != nil { t.Fatalf("valid identity rejected: %v", err) }
+	if err := verifyConnectorCertificate(cert, "other"); err == nil { t.Fatal("mismatched connector ID accepted") }
 }
 
-// Keep the test independent from network setup while exercising the same
-// peer-certificate identity check used after a successful TLS handshake.
-func structTLSState(cert *x509.Certificate) tls.ConnectionState {
-	return tls.ConnectionState{PeerCertificates:[]*x509.Certificate{cert}}
-}

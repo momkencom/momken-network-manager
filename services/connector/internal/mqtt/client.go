@@ -84,12 +84,15 @@ func tlsConfig(c Config) (*tls.Config, error) {
 	if !roots.AppendCertsFromPEM(pem) { return nil, errors.New("broker CA file contains no valid certificates") }
 	cert, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
 	if err != nil { return nil, fmt.Errorf("load connector certificate: %w", err) }
+	leaf, err := x509.ParseCertificate(cert.Certificate[0])
+	if err != nil { return nil, fmt.Errorf("parse connector certificate: %w", err) }
+	if err := verifyConnectorCertificate(leaf, c.ConnectorID); err != nil { return nil, err }
+	cert.Leaf = leaf
 	return &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots, Certificates: []tls.Certificate{cert}}, nil
 }
 
-func verifyConnectorIdentity(state tls.ConnectionState, connectorID string) error {
-	if len(state.PeerCertificates) == 0 { return errors.New("broker did not present a peer certificate") }
-	cert := state.PeerCertificates[0]
+func verifyConnectorCertificate(cert *x509.Certificate, connectorID string) error {
+	if cert == nil { return errors.New("connector certificate is missing") }
 	if cert.Subject.CommonName != connectorID { return errors.New("connector certificate CN does not match configured connector ID") }
 	expected := "spiffe://mnm/connectors/" + connectorID
 	for _, uri := range cert.URIs { if uri.String() == expected { return nil } }
@@ -137,7 +140,8 @@ func runSession(ctx context.Context, c Config, tc *tls.Config) error {
 	conn := tls.Client(raw, tc.Clone())
 	defer conn.Close()
 	if err := conn.HandshakeContext(ctx); err != nil { return fmt.Errorf("MQTT TLS handshake: %w", err) }
-	if err := verifyConnectorIdentity(conn.ConnectionState(), c.ConnectorID); err != nil { return err }
+	// The connector's own certificate identity was validated while loading the key pair.
+	// TLS independently verifies the broker certificate against the configured CA.
 	if err := writePacket(conn, 0x10, connectPayload(c.ConnectorID)); err != nil { return err }
 	kind, body, err := readPacket(conn)
 	if err != nil { return fmt.Errorf("read MQTT CONNACK: %w", err) }
