@@ -1,14 +1,18 @@
 import { databaseOptions } from "./database.options";
 
 describe("databaseOptions", () => {
-  const originalType = process.env.DB_TYPE;
-  const originalUrl = process.env.DATABASE_URL;
+  const originalEnv = {
+    DB_TYPE: process.env.DB_TYPE,
+    DATABASE_URL: process.env.DATABASE_URL,
+    SQLITE_PATH: process.env.SQLITE_PATH,
+    NODE_ENV: process.env.NODE_ENV
+  };
 
   afterEach(() => {
-    if (originalType === undefined) delete process.env.DB_TYPE;
-    else process.env.DB_TYPE = originalType;
-    if (originalUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = originalUrl;
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   });
 
   it.each(["postgres", "mysql", "mariadb"])("selects the %s driver", (type) => {
@@ -17,10 +21,28 @@ describe("databaseOptions", () => {
     expect(databaseOptions()).toMatchObject({ type, url: "driver://test", synchronize: false });
   });
 
-  it("selects the better-sqlite3 driver", () => {
+  it("defaults to file-backed SQLite outside production", () => {
+    delete process.env.DB_TYPE;
+    process.env.NODE_ENV = "development";
+    delete process.env.SQLITE_PATH;
+    expect(databaseOptions()).toMatchObject({
+      type: "better-sqlite3",
+      database: expect.stringMatching(/[\\/]data[\\/]mnm\.sqlite$/),
+      synchronize: false
+    });
+  });
+
+  it("defaults to PostgreSQL in production", () => {
+    delete process.env.DB_TYPE;
+    process.env.NODE_ENV = "production";
+    process.env.DATABASE_URL = "postgres://production";
+    expect(databaseOptions()).toMatchObject({ type: "postgres", url: "postgres://production" });
+  });
+
+  it("supports in-memory SQLite for isolated tests", () => {
     process.env.DB_TYPE = "sqlite";
-    delete process.env.DATABASE_URL;
-    expect(databaseOptions()).toMatchObject({ type: "better-sqlite3", database: "./data/mnm.sqlite" });
+    process.env.SQLITE_PATH = ":memory:";
+    expect(databaseOptions()).toMatchObject({ type: "better-sqlite3", database: ":memory:" });
   });
 
   it("rejects unknown database providers", () => {
