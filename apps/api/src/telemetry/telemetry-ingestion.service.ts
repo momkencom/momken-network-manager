@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { connect, type MqttClient } from "mqtt";
 import { TelemetryService, type TelemetryEnvelope } from "./telemetry.service";
 
-const TOPIC = /^mnm\/connectors\/([0-9a-fA-F-]{36})\/telemetry\/device$/;
+const TOPIC = /^mnm\\/connectors\\/([0-9a-fA-F-]{36})\\/telemetry\\/device$/;
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
 
 @Injectable()
@@ -34,8 +34,14 @@ export class TelemetryIngestionService implements OnModuleInit, OnModuleDestroy 
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (!this.client) return;
-    await new Promise<void>(resolve => this.client?.end(false, {}, resolve));
+    const client = this.client;
+    if (!client) return;
+    await new Promise<void>((resolve, reject) => {
+      client.end(false, {}, (error?: Error) => {
+        if (error) reject(error);
+        else resolve();
+      });
+    });
   }
 
   private async handleMessage(topic: string, payload: Buffer): Promise<void> {
