@@ -1,6 +1,6 @@
 FROM node:22-alpine AS build
 WORKDIR /workspace
-RUN corepack enable
+RUN corepack enable && corepack prepare pnpm@10.15.0 --activate
 COPY . .
 RUN pnpm install --no-frozen-lockfile
 ARG NEXT_PUBLIC_API_URL=/api

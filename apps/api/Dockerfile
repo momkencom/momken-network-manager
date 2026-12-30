@@ -1,7 +1,7 @@
 FROM node:22-alpine AS build
 RUN apk add --no-cache libc6-compat python3 make g++ libstdc++
 WORKDIR /workspace
-RUN corepack enable
+RUN corepack enable && corepack prepare pnpm@10.15.0 --activate
 COPY . .
 RUN pnpm install --no-frozen-lockfile
 RUN pnpm --filter @mnm/api build
@@ -9,7 +9,7 @@ RUN pnpm --filter @mnm/api build
 FROM node:22-alpine AS production-dependencies
 RUN apk add --no-cache libc6-compat python3 make g++ libstdc++
 WORKDIR /workspace
-RUN corepack enable
+RUN corepack enable && corepack prepare pnpm@10.15.0 --activate
 COPY package.json pnpm-workspace.yaml .npmrc ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
