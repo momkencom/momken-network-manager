@@ -5,16 +5,29 @@ import { AuditEvent, Membership, Tenant, User } from "../database/entities";
 import { AuthService } from "./auth.service";
 import { PasswordService } from "./password.service";
 
-describe("AuthService", () => {
+const databaseUrl = process.env.DATABASE_URL;
+const authSuite = databaseUrl ? describe : describe.skip;
+
+authSuite("AuthService PostgreSQL integration", () => {
   let dataSource: DataSource;
   let auth: AuthService;
   let passwords: PasswordService;
   let jwt: JwtService;
 
   beforeEach(async () => {
+    const adminDataSource = new DataSource({ type: "postgres", url: databaseUrl });
+    await adminDataSource.initialize();
+    try {
+      await adminDataSource.query("DROP SCHEMA IF EXISTS mnm_auth_test CASCADE");
+      await adminDataSource.query("CREATE SCHEMA mnm_auth_test");
+    } finally {
+      await adminDataSource.destroy();
+    }
+
     dataSource = new DataSource({
-      type: "better-sqlite3",
-      database: ":memory:",
+      type: "postgres",
+      url: databaseUrl,
+      schema: "mnm_auth_test",
       entities: [Tenant, User, Membership, AuditEvent],
       synchronize: true,
       dropSchema: true
@@ -26,7 +39,7 @@ describe("AuthService", () => {
   });
 
   afterEach(async () => {
-    if (dataSource.isInitialized) await dataSource.destroy();
+    if (dataSource?.isInitialized) await dataSource.destroy();
   });
 
   it("registers a tenant, creates its first admin and issues a verifiable access token", async () => {
@@ -55,13 +68,11 @@ describe("AuthService", () => {
       email: "admin@example.com",
       password: "a-strong-password-123"
     }, null);
-
     const result = await auth.login({
       tenantSlug: "sanaa-wireless",
       email: "  ADMIN@EXAMPLE.COM ",
       password: "a-strong-password-123"
     }, null);
-
     expect(result.user).toMatchObject({ email: "admin@example.com", role: "admin" });
     expect(await dataSource.getRepository(AuditEvent).countBy({ action: "auth.login" })).toBe(1);
   });
@@ -73,7 +84,6 @@ describe("AuthService", () => {
       email: "admin@example.com",
       password: "a-strong-password-123"
     }, null);
-
     await expect(auth.login({
       tenantSlug: "other-wisp",
       email: "admin@example.com",

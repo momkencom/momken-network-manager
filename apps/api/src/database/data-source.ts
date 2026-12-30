@@ -7,6 +7,6 @@ config({ path: process.env.ENV_FILE ?? "../../.env" });
 
 export default new DataSource({
   ...databaseOptions(),
-  migrations: [__dirname + "/migrations/*{.ts,.js}"],
+  migrations: [__dirname + "/migrations/[0-9]*.{ts,js}"],
   migrationsTableName: "mnm_migrations"
 } as any);
