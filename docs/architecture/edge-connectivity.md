@@ -34,3 +34,7 @@ Without Vault configured, enrollment retains the safe `awaiting_certificate` sta
 ## Operational limitations
 
 The API currently records certificate serial and expiry. It does not yet fetch OCSP/CRL state, rotate certificates automatically, configure Vault roles, or activate broker mTLS. These are deployment and subsequent implementation tasks.
+
+## Go MQTT runtime
+
+The Go connector supports outbound MQTT 3.1.1 over TLS with client certificate authentication. It binds MQTT Client ID to the connector UUID and requires matching certificate CN and SPIFFE URI SAN. It publishes only status and heartbeat topics. See [MQTT edge runtime](../operations/mqtt-edge-runtime.md). The runtime remains disabled unless MQTT environment configuration is supplied.
