@@ -39,6 +39,17 @@ export class EdgeService {
     return this.sites.find({ where: { tenantId: user.tenantId }, order: { createdAt: "DESC" } });
   }
 
+  listConnectors(user: AuthenticatedUser, siteId?: string) {
+    return this.connectors.find({
+      where: { tenantId: user.tenantId, ...(siteId ? { siteId } : {}) },
+      select: [
+        "id", "tenantId", "siteId", "name", "kind", "status",
+        "agentVersion", "lastHeartbeatAt", "enrolledAt", "createdAt"
+      ],
+      order: { createdAt: "DESC" }
+    });
+  }
+
   async createConnector(user: AuthenticatedUser, input: CreateConnectorDto) {
     const site = await this.sites.findOneBy({ id: input.siteId, tenantId: user.tenantId, status: "active" });
     if (!site) throw new NotFoundException("Active site not found");

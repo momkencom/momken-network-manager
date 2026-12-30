@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { CurrentUser, Public, Roles, type AuthenticatedUser } from "../auth/auth.decorators";
 import { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto } from "./edge.dto";
 import { EdgeService } from "./edge.service";
@@ -16,6 +16,11 @@ export class EdgeController {
   @Get("sites")
   listSites(@CurrentUser() user: AuthenticatedUser) {
     return this.edge.listSites(user);
+  }
+
+  @Get("edge/connectors")
+  listConnectors(@CurrentUser() user: AuthenticatedUser, @Query("siteId") siteId?: string) {
+    return this.edge.listConnectors(user, siteId);
   }
 
   @Post("sites/connectors")
