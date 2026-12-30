@@ -16,13 +16,30 @@ describe("EdgeService enrollment lifecycle", () => {
 
   beforeEach(() => {
     sites = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
-    connectors = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
+    connectors = { find: jest.fn(), findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
     tokens = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x), createQueryBuilder: jest.fn() };
     audit = { create: jest.fn(x => x), save: jest.fn(async x => x) };
     dataSource = { transaction: jest.fn() };
     service = new EdgeService(dataSource, sites, connectors, tokens, audit, {
       issueConnectorCertificate: jest.fn()
     } as any);
+  });
+
+  it("lists only safe connector fields within the authenticated tenant and optional site", async () => {
+    connectors.find.mockResolvedValue([{ id: connectorId, tenantId, siteId: "site-1", name: "Edge A", kind: "linux_go", status: "active" }]);
+    const result = await service.listConnectors(
+      { tenantId, userId: "user-1", email: "a@example.com", role: "viewer" },
+      "site-1"
+    );
+    expect(connectors.find).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId, siteId: "site-1" },
+      order: { createdAt: "DESC" },
+      select: expect.arrayContaining(["id", "tenantId", "siteId", "name", "kind", "status"])
+    }));
+    const selectedFields = connectors.find.mock.calls[0][0].select;
+    expect(selectedFields).not.toContain("certificateSerialNumber");
+    expect(selectedFields).not.toContain("certificateExpiresAt");
+    expect(result).toEqual([{ id: connectorId, tenantId, siteId: "site-1", name: "Edge A", kind: "linux_go", status: "active" }]);
   });
 
   it("creates a tenant-scoped site and audits it", async () => {

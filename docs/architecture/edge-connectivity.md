@@ -38,3 +38,10 @@ The API currently records certificate serial and expiry. It does not yet fetch O
 ## Go MQTT runtime
 
 The Go connector supports outbound MQTT 3.1.1 over TLS with client certificate authentication. It binds MQTT Client ID to the connector UUID and requires matching certificate CN and SPIFFE URI SAN. It publishes only status and heartbeat topics. See [MQTT edge runtime](../operations/mqtt-edge-runtime.md). The runtime remains disabled unless MQTT environment configuration is supplied.
+
+
+## Tenant workspace API
+
+The authenticated `GET /api/edge/connectors` endpoint returns only connector inventory fields and is always filtered by the authenticated tenant. An optional `siteId` narrows the result; it does not change tenant scope. The endpoint deliberately omits certificate serial metadata and never returns enrollment token hashes or private key material. The web workspace consumes `GET /api/sites`, `GET /api/edge/connectors`, `POST /api/sites` and `POST /api/sites/connectors`.
+
+The browser client keeps the access token in page memory only. It is not written to localStorage, sessionStorage, cookies or IndexedDB. Reloading the page therefore requires a new login. A future session design should use an appropriately protected same-origin backend-for-frontend with HttpOnly, Secure, SameSite cookies and CSRF protections rather than persisting bearer tokens in browser storage.
