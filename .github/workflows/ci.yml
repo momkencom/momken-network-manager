@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-\${{ github.ref }}-\${{ github.sha }}
+  group: ci-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   node:
@@ -47,6 +47,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Validate production Compose configuration
+        env:
+          POSTGRES_PASSWORD: "ci_postgres_password_0123456789abcdef"
+          REDIS_PASSWORD: "ci_redis_password_0123456789abcdef"
+          JWT_SECRET: "ci-only-secret-that-is-at-least-thirty-two-characters"
+        run: docker compose --file deploy/compose.production.yaml config --quiet
       - name: Build production API image
         run: docker build --file apps/api/Dockerfile --tag mnm-api:ci .
       - name: Build production web image
