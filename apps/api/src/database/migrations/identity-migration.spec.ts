@@ -29,7 +29,8 @@ describe("identity schema migration", () => {
   it("creates the identity tables on SQLite", async () => {
     await verifyIdentityTables(new DataSource({
       type: "better-sqlite3", database: ":memory:", entities: [],
-      migrations: [CreateIdentityAndAudit1767139200000], synchronize: false
+      migrations: [CreateIdentityAndAudit1767139200000], migrationsTableName: "mnm_migrations",
+      synchronize: false
     }));
   });
 
@@ -38,7 +39,8 @@ describe("identity schema migration", () => {
     if (!url) return;
     await verifyIdentityTables(new DataSource({
       type: "postgres", url, entities: [],
-      migrations: [CreateIdentityAndAudit1767139200000], synchronize: false
+      migrations: [CreateIdentityAndAudit1767139200000], migrationsTableName: "mnm_migrations",
+      synchronize: false
     }));
   }, 30000);
 });
