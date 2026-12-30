@@ -47,6 +47,17 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Validate production Compose configuration
+        env:
+          SERVICE_USER_POSTGRES: mnm_ci
+          SERVICE_PASSWORD_64_POSTGRES: "ci_postgres_password_0123456789abcdef"
+          SERVICE_PASSWORD_64_REDIS: "ci_redis_password_0123456789abcdef"
+          SERVICE_PASSWORD_64_JWT: "ci_jwt_secret_0123456789abcdef"
+        run: docker compose --file deploy/compose.production.yaml config --quiet
+      - name: Build production API image
+        run: docker build --file apps/api/Dockerfile --tag mnm-api:ci .
+      - name: Build production web image
+        run: docker build --file apps/web/Dockerfile --tag mnm-web:ci .
   connector:
     name: Go connector
     runs-on: ubuntu-latest
