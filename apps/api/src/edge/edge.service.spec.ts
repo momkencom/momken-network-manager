@@ -59,7 +59,7 @@ describe("EdgeService enrollment lifecycle", () => {
     const connector = { id: connectorId, tenantId, status: "pending_enrollment", agentVersion: null, enrolledAt: null };
     dataSource.transaction.mockImplementation(async (callback: any) => callback({
       createQueryBuilder: () => ({
-        update: () => ({ set: () => ({ where: async () => ({ affected: 1 }) }) })
+        update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 1 }) }) }) })
       }),
       getRepository: (entity: any) => entity.name === "EdgeConnector"
         ? { findOneBy: async () => connector, save: async (value: any) => value }
@@ -76,7 +76,7 @@ describe("EdgeService enrollment lifecycle", () => {
     tokens.findOneBy.mockResolvedValue({ id: "token-1", tokenHash, connectorId, tenantId, consumedAt: null, expiresAt: new Date(Date.now() + 60000) });
     dataSource.transaction.mockImplementation(async (callback: any) => callback({
       createQueryBuilder: () => ({
-        update: () => ({ set: () => ({ where: async () => ({ affected: 0 }) }) })
+        update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 0 }) }) }) })
       })
     }));
     await expect(service.enroll({ bootstrapToken: rawToken })).rejects.toBeInstanceOf(UnauthorizedException);
