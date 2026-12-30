@@ -4,7 +4,7 @@ Vendor-agnostic cloud management for wireless Internet service providers (WISPs)
 
 ## Platform foundation
 
-- **Web:** Next.js App Router, React 19, TypeScript, Tailwind CSS v4 and shadcn/ui conventions.
+- **Web:** Vite, React 19, TypeScript, TanStack Router, Tailwind CSS v4 and the RTL-capable shadcn-admin UI foundation.
 - **API:** NestJS modular monolith with TypeORM.
 - **Identity:** Tenant registration, tenant-scoped login, Argon2id password hashing, short-lived JWT access tokens and role-based access control.
 - **Edge onboarding:** Tenant-scoped sites, connector registration, expiring one-time bootstrap tokens and replay-safe enrollment state.

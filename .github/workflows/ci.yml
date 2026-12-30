@@ -62,8 +62,10 @@ jobs:
         run: docker build --file apps/web/Dockerfile --tag mnm-web:ci .
       - name: Smoke test production web container
         run: |
-          docker run -d --name mnm-web-smoke mnm-web:ci
-          trap 'docker rm -f mnm-web-smoke >/dev/null 2>&1 || true' EXIT
+          docker network create mnm-smoke
+          trap 'docker rm -f mnm-web-smoke mnm-smoke-api >/dev/null 2>&1 || true; docker network rm mnm-smoke >/dev/null 2>&1 || true' EXIT
+          docker run -d --name mnm-smoke-api --network mnm-smoke --network-alias api nginx:stable-alpine
+          docker run -d --name mnm-web-smoke --network mnm-smoke mnm-web:ci
           for attempt in $(seq 1 30); do
             status="$(docker inspect --format '{{.State.Health.Status}}' mnm-web-smoke 2>/dev/null || true)"
             if [ "$status" = "healthy" ]; then
