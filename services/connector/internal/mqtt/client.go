@@ -88,7 +88,8 @@ func tlsConfig(c Config) (*tls.Config, error) {
 	if err != nil { return nil, fmt.Errorf("parse connector certificate: %w", err) }
 	if err := verifyConnectorCertificate(leaf, c.ConnectorID); err != nil { return nil, err }
 	cert.Leaf = leaf
-	return &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots, Certificates: []tls.Certificate{cert}}, nil
+	broker, _ := url.Parse(c.BrokerURL)
+	return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: broker.Hostname(), RootCAs: roots, Certificates: []tls.Certificate{cert}}, nil
 }
 
 func verifyConnectorCertificate(cert *x509.Certificate, connectorID string) error {
