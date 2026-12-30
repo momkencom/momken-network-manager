@@ -35,7 +35,10 @@ export class TelemetryIngestionService implements OnModuleInit, OnModuleDestroy 
 
   async onModuleDestroy(): Promise<void> {
     if (!this.client) return;
-    await new Promise<void>(resolve => this.client?.end(false, {}, resolve));
+    await new Promise<void>((resolve, reject) => this.client?.end(false, {}, error => {
+      if (error) reject(error);
+      else resolve();
+    }));
   }
 
   private async handleMessage(topic: string, payload: Buffer): Promise<void> {
