@@ -9,9 +9,10 @@ import { databaseOptions } from "./database/database.options";
 import { EdgeModule } from "./edge/edge.module";
 import { TenantModule } from "./tenant/tenant.module";
 import { DevicesModule } from "./devices/devices.module";
+import { TelemetryModule } from "./telemetry/telemetry.module";
 
 @Module({
-  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuthModule, TenantModule, EdgeModule, DevicesModule],
+  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuthModule, TenantModule, EdgeModule, DevicesModule, TelemetryModule],
   controllers: [AppController],
   providers: [
     { provide: APP_GUARD, useExisting: JwtAuthGuard },

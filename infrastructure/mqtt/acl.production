@@ -1,5 +1,5 @@
 # With use_identity_as_username=true, the certificate CN is the connector UUID.
-# Each connector can publish only its own telemetry/status and subscribe to its own command stream.
+# A connector may publish only to its own telemetry/status namespace.
 pattern write mnm/connectors/%u/telemetry/#
 pattern write mnm/connectors/%u/status
 pattern read mnm/connectors/%u/commands/#
