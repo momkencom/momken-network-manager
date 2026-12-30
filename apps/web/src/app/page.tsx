@@ -1,67 +1,28 @@
-import { Activity, AlertTriangle, ArrowDownLeft, ArrowUpLeft, Cable, CheckCircle2, ChevronLeft, CircleDot, Command, Gauge, Router, Wifi } from "lucide-react";
-
-const metrics = [
-  { label:"الأجهزة المتصلة", value:"1,284", detail:"+8.2% هذا الأسبوع", icon:Router, tone:"teal" },
-  { label:"المواقع النشطة", value:"38", detail:"من أصل 42 موقعاً", icon:Wifi, tone:"blue" },
-  { label:"متوسط التوافر", value:"99.94%", detail:"آخر 30 يوماً", icon:Activity, tone:"green" },
-  { label:"تنبيهات تحتاج مراجعة", value:"06", detail:"2 حرجة · 4 متوسطة", icon:AlertTriangle, tone:"amber" }
-];
-const sites = [
-  {name:"مركز صنعاء الرئيسي",location:"صنعاء · اليمن",devices:"142 / 145",status:"مستقر",latency:"12 ms",online:true},
-  {name:"نقطة تعز الشمالية",location:"تعز · اليمن",devices:"86 / 88",status:"مستقر",latency:"24 ms",online:true},
-  {name:"محطة إب المركزية",location:"إب · اليمن",devices:"51 / 54",status:"تنبيه",latency:"86 ms",online:false},
-  {name:"بوابة الحديدة",location:"الحديدة · اليمن",devices:"73 / 73",status:"مستقر",latency:"19 ms",online:true}
-];
-
-function MetricCard({item}:{item:(typeof metrics)[number]}) {
-  const Icon=item.icon;
-  return <article className="metric-card"><div className="metric-top"><span className={`metric-icon ${item.tone}`}><Icon size={19}/></span><span className="metric-label">{item.label}</span></div><div className="metric-value">{item.value}</div><div className="metric-detail">{item.detail}</div></article>;
-}
-
-export default function DashboardPage() {
-  return <main className="app-shell">
-    <aside className="sidebar">
-      <div className="brand"><div className="brand-mark"><Command size={21}/></div><div><strong>momken</strong><span>NETWORK MANAGER</span></div></div>
-      <div className="workspace"><span className="workspace-dot"/> مساحة العمل الرئيسية <ChevronLeft size={15}/></div>
-      <div className="nav-caption">مساحة الشبكة</div>
-      <nav className="nav-list" aria-label="التنقل الرئيسي">
-        <a className="nav-item active" href="#"><Gauge size={18}/> نظرة عامة</a>
-        <a className="nav-item" href="#"><Router size={18}/> الأجهزة</a>
-        <a className="nav-item" href="#"><Cable size={18}/> المواقع والموصلات</a>
-        <a className="nav-item" href="#"><Activity size={18}/> مراقبة الشبكة</a>
-        <a className="nav-item" href="#"><AlertTriangle size={18}/> التنبيهات <span className="nav-count">6</span></a>
-      </nav>
-      <div className="nav-caption lower">الإدارة</div>
-      <nav className="nav-list" aria-label="إدارة المنصة">
-        <a className="nav-item" href="#"><CircleDot size={18}/> الاكتشاف والطوبولوجيا</a>
-        <a className="nav-item" href="#"><Command size={18}/> الإعدادات</a>
-      </nav>
-      <div className="sidebar-footer"><span className="status-pulse"/> جميع الخدمات تعمل</div>
-    </aside>
-    <section className="main-panel">
-      <header className="topbar"><div><span className="eyebrow">مساحة العمل / لوحة التحكم</span><h1>نظرة عامة</h1></div><div className="top-actions"><span className="live-pill"><span/> مباشر</span><div className="avatar">MN</div></div></header>
-      <div className="content">
-        <section className="welcome-row"><div><h2>مرحباً بك في مركز الشبكة</h2><p>إليك ملخص حالة البنية التحتية لشبكتك الآن.</p></div><div className="updated"><span className="status-pulse"/> آخر تحديث قبل لحظات</div></section>
-        <section className="metrics-grid" aria-label="مؤشرات الشبكة">{metrics.map(item=><MetricCard key={item.label} item={item}/>)}</section>
-        <section className="section-heading"><div><h2>حالة المواقع</h2><p>مراقبة الاتصال والأجهزة حسب الموقع</p></div><a href="#">عرض جميع المواقع <ChevronLeft size={15}/></a></section>
-        <section className="sites-panel">
-          <div className="table-head"><span>الموقع</span><span>الأجهزة المتصلة</span><span>الحالة</span><span>زمن الاستجابة</span><span/></div>
-          {sites.map(site=><div className="site-row" key={site.name}><div className="site-name"><span className="site-icon"><Router size={17}/></span><div><strong>{site.name}</strong><small>{site.location}</small></div></div><span className="device-count">{site.devices}</span><span className={site.online?"site-status good":"site-status warning"}><i/>{site.status}</span><span className="latency">{site.latency}</span><ChevronLeft className="row-arrow" size={16}/></div>)}
-        </section>
-        <section className="bottom-grid">
-          <article className="info-panel">
-            <div className="panel-title"><div><h3>حركة الشبكة</h3><p>استهلاك النطاق الترددي · آخر 24 ساعة</p></div><span className="period">آخر 24 ساعة</span></div>
-            <div className="chart-placeholder"><div className="chart-grid"><span>100 Mbps</span><span>75 Mbps</span><span>50 Mbps</span><span>25 Mbps</span></div><svg viewBox="0 0 620 150" role="img" aria-label="رسم توضيحي لحركة الشبكة"><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2dd4bf" stopOpacity=".25"/><stop offset="100%" stopColor="#2dd4bf" stopOpacity="0"/></linearGradient></defs><path d="M0 112 C35 105 45 75 82 84 S130 112 165 76 S220 55 248 69 S300 101 334 60 S385 48 415 66 S460 89 495 47 S550 54 580 30 L620 42 L620 150 L0 150Z" fill="url(#area)"/><path d="M0 112 C35 105 45 75 82 84 S130 112 165 76 S220 55 248 69 S300 101 334 60 S385 48 415 66 S460 89 495 47 S550 54 580 30 L620 42" fill="none" stroke="#2dd4bf" strokeWidth="2.5" strokeLinecap="round"/></svg></div>
-            <div className="chart-legend"><span><i className="download-dot"/> تنزيل</span><span><i className="upload-dot"/> رفع</span><strong><ArrowDownLeft size={15}/> 82.4 Mbps <ArrowUpLeft size={15}/> 24.8 Mbps</strong></div>
-          </article>
-          <article className="info-panel connector-panel">
-            <div className="panel-title"><div><h3>موصلات المواقع</h3><p>حالة الاتصال الآمن</p></div><span className="connector-count">38 / 42</span></div>
-            <div className="connector-stat"><div className="connector-ring"><strong>90%</strong><small>متصل</small></div><div className="connector-legend"><span><i className="online-dot"/> متصل <b>38</b></span><span><i className="offline-dot"/> غير متصل <b>4</b></span></div></div>
-            <div className="connector-note"><CheckCircle2 size={16}/> الاتصالات الصادرة تعمل دون الحاجة إلى IP عام</div>
-          </article>
-        </section>
-        <footer className="page-footer"><span>Momken Network Manager <b>·</b> إصدار التأسيس 0.1</span><span>بنية آمنة للشبكات الموزعة</span></footer>
-      </div>
-    </section>
-  </main>;
+"use client";
+import {FormEvent,useCallback,useEffect,useState} from "react";
+import {Activity,Cable,CircleAlert,Command,LogOut,Plus,Router,ShieldCheck,Wifi} from "lucide-react";
+const API=process.env.NEXT_PUBLIC_API_URL??"http://localhost:3001/api";
+type Tenant={id:string;name:string;slug:string};type User={id:string;email:string;role:"admin"|"operator"|"viewer"};
+type Site={id:string;name:string;slug:string;location:string|null;status:string};type Connector={id:string;siteId:string;name:string;kind:string;status:string};
+type Device={id:string;siteId:string;name:string;vendor:string;model:string|null;managementAddress:string|null;status:string;lastSeenAt:string|null};
+async function api<T>(path:string,token?:string,init:RequestInit={}):Promise<T>{const r=await fetch(API+path,{...init,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...init.headers},cache:"no-store"});const b=await r.json().catch(()=>null);if(!r.ok)throw new Error(Array.isArray(b?.message)?b.message.join("، "):b?.message??"فشل الطلب");return b as T;}
+const vendors:Record<string,string>={mikrotik:"MikroTik",ubiquiti:"Ubiquiti",tp_link:"TP-Link",totolink:"TOTOLINK",generic_snmp:"Generic SNMP"};
+const statuses:Record<string,string>={active:"نشط",pending_enrollment:"بانتظار التسجيل",awaiting_certificate:"بانتظار الشهادة",revoked:"ملغى",unknown:"غير معروف",online:"متصل",offline:"غير متصل",degraded:"متدهور"};
+export default function DashboardPage(){
+ const[token,setToken]=useState<string|null>(null),[tenant,setTenant]=useState<Tenant|null>(null),[user,setUser]=useState<User|null>(null),[mode,setMode]=useState<"login"|"register">("login");
+ const[sites,setSites]=useState<Site[]>([]),[connectors,setConnectors]=useState<Connector[]>([]),[devices,setDevices]=useState<Device[]>([]);
+ const[error,setError]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
+ const[siteName,setSiteName]=useState(""),[siteSlug,setSiteSlug]=useState(""),[edgeName,setEdgeName]=useState(""),[edgeSite,setEdgeSite]=useState(""),[edgeKind,setEdgeKind]=useState("linux_go");
+ const[deviceName,setDeviceName]=useState(""),[deviceSite,setDeviceSite]=useState(""),[vendor,setVendor]=useState("mikrotik"),[model,setModel]=useState(""),[protocol,setProtocol]=useState("manual"),[address,setAddress]=useState("");
+ const[bootstrap,setBootstrap]=useState<string|null>(null);
+ const load=useCallback(async(t:string)=>{setLoading(true);try{const[s,c,d]=await Promise.all([api<Site[]>("/sites",t),api<Connector[]>("/edge/connectors",t),api<Device[]>("/devices",t)]);setSites(s);setConnectors(c);setDevices(d);setEdgeSite(v=>v||s[0]?.id||"");setDeviceSite(v=>v||s[0]?.id||"");setError("");}catch(e){setError(e instanceof Error?e.message:"تعذر تحميل مساحة العمل");}finally{setLoading(false);}},[]);
+ useEffect(()=>{if(token)void load(token);},[token,load]);
+ async function auth(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");const data=Object.fromEntries(new FormData(e.currentTarget).entries());try{const r=await api<{accessToken:string;tenant:Tenant;user:User}>(mode==="login"?"/auth/login":"/auth/register",undefined,{method:"POST",body:JSON.stringify(data)});setToken(r.accessToken);setTenant(r.tenant);setUser(r.user);}catch(x){setError(x instanceof Error?x.message:"تعذر تسجيل الدخول");}finally{setBusy(false);}}
+ async function submit(path:string,payload:unknown,done:()=>void){if(!token)return;setBusy(true);setError("");try{await api(path,token,{method:"POST",body:JSON.stringify(payload)});done();await load(token);}catch(e){setError(e instanceof Error?e.message:"تعذر الحفظ");}finally{setBusy(false);}}
+ if(!token||!tenant||!user)return <main className="auth-screen"><section className="auth-card"><div className="brand"><div className="brand-mark"><Command size={21}/></div><div><strong>momken</strong><span>NETWORK MANAGER</span></div></div><h1>{mode==="login"?"تسجيل الدخول":"إنشاء مساحة عمل"}</h1><form className="form-stack" onSubmit={auth}>{mode==="register"&&<label>اسم المؤسسة<input name="organizationName" required minLength={2}/></label>}<label>معرّف المؤسسة<input name="tenantSlug" required dir="ltr"/></label><label>البريد الإلكتروني<input name="email" type="email" required dir="ltr"/></label><label>كلمة المرور<input name="password" type="password" required minLength={mode==="register"?12:1}/></label>{error&&<div className="error-banner">{error}</div>}<button className="primary-button" disabled={busy}>{busy?"جارٍ التنفيذ...":mode==="login"?"دخول":"إنشاء المؤسسة"}</button></form><button className="text-button" onClick={()=>setMode(mode==="login"?"register":"login")}>{mode==="login"?"إنشاء مؤسسة جديدة":"العودة لتسجيل الدخول"}</button><p className="security-note"><ShieldCheck size={15}/> يحتفظ المتصفح برمز الدخول في ذاكرة الصفحة فقط.</p></section></main>;
+ return <main className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark"><Command size={21}/></div><div><strong>momken</strong><span>NETWORK MANAGER</span></div></div><div className="workspace">{tenant.name}</div><div className="nav-caption">إدارة الشبكة</div><nav className="nav-list"><a className="nav-item active" href="#overview"><Activity size={18}/> نظرة عامة</a><a className="nav-item" href="#sites"><Wifi size={18}/> المواقع</a><a className="nav-item" href="#connectors"><Cable size={18}/> الموصلات</a><a className="nav-item" href="#devices"><Router size={18}/> الأجهزة</a></nav><div className="sidebar-footer">{user.role}</div></aside><section className="main-panel"><header className="topbar"><div><span className="eyebrow">{tenant.slug}</span><h1>مركز الشبكة</h1></div><div className="top-actions">{user.email}<button className="icon-button" onClick={()=>{setToken(null);setTenant(null);setUser(null);setSites([]);setConnectors([]);setDevices([]);}}><LogOut size={17}/></button></div></header><div className="content" id="overview"><section className="welcome-row"><div><h2>مساحة عمل المؤسسة</h2><p>بيانات محفوظة في قاعدة البيانات، دون مؤشرات تجريبية.</p></div><button className="secondary-button" onClick={()=>void load(token)} disabled={loading}>{loading?"تحديث...":"تحديث"}</button></section>{error&&<div className="error-banner"><CircleAlert size={16}/>{error}</div>}
+ <section className="metrics-grid"><article className="metric-card"><div className="metric-top"><Wifi size={18}/> المواقع</div><div className="metric-value">{sites.length}</div></article><article className="metric-card"><div className="metric-top"><Cable size={18}/> الموصلات</div><div className="metric-value">{connectors.length}</div></article><article className="metric-card"><div className="metric-top"><Router size={18}/> الأجهزة</div><div className="metric-value">{devices.length}</div></article><article className="metric-card"><div className="metric-top"><Activity size={18}/> أجهزة مرصودة</div><div className="metric-value">{devices.filter(d=>d.lastSeenAt).length}</div></article></section>
+ <section className="section-heading" id="sites"><h2>المواقع</h2></section><section className="management-grid"><article className="info-panel"><div className="panel-title"><h3>إضافة موقع</h3></div>{user.role!=="viewer"?<form className="form-stack compact" onSubmit={e=>{e.preventDefault();void submit("/sites",{name:siteName,slug:siteSlug},()=>{setSiteName("");setSiteSlug("");});}}><label>اسم الموقع<input value={siteName} onChange={e=>setSiteName(e.target.value)} required minLength={2}/></label><label>المعرّف<input value={siteSlug} onChange={e=>setSiteSlug(e.target.value)} required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" dir="ltr"/></label><button className="primary-button" disabled={busy}>حفظ</button></form>:<p>صلاحية مشاهدة فقط</p>}</article><article className="info-panel"><div className="panel-title"><h3>المواقع المسجلة ({sites.length})</h3></div>{sites.map(s=><div className="inventory-row" key={s.id}><strong>{s.name}</strong><small>{s.slug} · {s.location??""}</small></div>)}{!sites.length&&<p>لا توجد مواقع بعد.</p>}</article></section>
+ <section className="section-heading" id="connectors"><h2>الموصلات الطرفية</h2></section><section className="management-grid"><article className="info-panel"><div className="panel-title"><h3>تسجيل موصل</h3></div>{user.role==="admin"?<form className="form-stack compact" onSubmit={async e=>{e.preventDefault();if(!token)return;setBusy(true);try{const r=await api<{bootstrapToken:string}>("/sites/connectors",token,{method:"POST",body:JSON.stringify({name:edgeName,siteId:edgeSite,kind:edgeKind})});setBootstrap(r.bootstrapToken);setEdgeName("");await load(token);}catch(x){setError(x instanceof Error?x.message:"فشل");}finally{setBusy(false);}}}><label>الاسم<input value={edgeName} onChange={e=>setEdgeName(e.target.value)} required/></label><label>الموقع<select value={edgeSite} onChange={e=>setEdgeSite(e.target.value)} required><option value="">اختر</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>النوع<select value={edgeKind} onChange={e=>setEdgeKind(e.target.value)}><option value="linux_go">Linux / Go</option><option value="mikrotik_routeros">MikroTik RouterOS</option></select></label><button className="primary-button" disabled={busy||!sites.length}>إنشاء رمز التسجيل</button></form>:<p>يتطلب صلاحية مدير.</p>}{bootstrap&&<div className="token-panel"><strong>رمز لمرة واحدة — انسخه الآن</strong><code dir="ltr">{bootstrap}</code><button className="secondary-button" onClick={()=>void navigator.clipboard.writeText(bootstrap)}>نسخ</button><button className="text-button" onClick={()=>setBootstrap(null)}>إخفاء</button></div>}</article><article className="info-panel"><div className="panel-title"><h3>الموصلات ({connectors.length})</h3></div>{connectors.map(c=><div className="inventory-row" key={c.id}><strong>{c.name}</strong><small>{c.kind} · {statuses[c.status]??c.status}</small></div>)}</article></section>
+ <section className="section-heading" id="devices"><h2>جرد الأجهزة</h2><p>حالة الجهاز غير معروفة حتى وصول مراقبة موثقة.</p></section><section className="management-grid"><article className="info-panel"><div className="panel-title"><h3>إضافة جهاز</h3></div>{user.role!=="viewer"?<form className="form-stack compact" onSubmit={e=>{e.preventDefault();void submit("/devices",{name:deviceName,siteId:deviceSite,vendor,model:model||undefined,managementProtocol:protocol,managementAddress:address||undefined},()=>{setDeviceName("");setModel("");setAddress("");});}}><label>اسم الجهاز<input value={deviceName} onChange={e=>setDeviceName(e.target.value)} required minLength={2}/></label><label>الموقع<select value={deviceSite} onChange={e=>setDeviceSite(e.target.value)} required><option value="">اختر</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>الشركة<select value={vendor} onChange={e=>setVendor(e.target.value)}>{Object.entries(vendors).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label><label>الموديل<input value={model} onChange={e=>setModel(e.target.value)}/></label><label>بروتوكول الإدارة<select value={protocol} onChange={e=>setProtocol(e.target.value)}><option value="manual">يدوي</option><option value="routeros_api">RouterOS API</option><option value="snmp_v2c">SNMP v2c</option><option value="snmp_v3">SNMP v3</option><option value="controller">Controller</option></select></label><label>عنوان الإدارة<input value={address} onChange={e=>setAddress(e.target.value)} dir="ltr"/></label><button className="primary-button" disabled={busy||!sites.length}>حفظ الجهاز</button></form>:<p>صلاحية مشاهدة فقط.</p>}</article><article className="info-panel"><div className="panel-title"><h3>الأجهزة المسجلة ({devices.length})</h3></div>{devices.map(d=><div className="inventory-row" key={d.id}><strong>{d.name}</strong><small>{vendors[d.vendor]??d.vendor} · {d.model??"دون موديل"} · {d.managementAddress??"دون عنوان"}</small><span className="status-chip pending">{statuses[d.status]??d.status}</span><small>{d.lastSeenAt?new Date(d.lastSeenAt).toLocaleString():"لم تصل بيانات رصد"}</small></div>)}{!devices.length&&<p>لا توجد أجهزة بعد.</p>}</article></section><footer className="page-footer">Momken Network Manager · بيانات الأجهزة الفعلية فقط</footer></div></section></main>;
 }
