@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { connect, type MqttClient } from "mqtt";
 import { TelemetryService, type TelemetryEnvelope } from "./telemetry.service";
 
-const TOPIC = /^mnm\\/connectors\\/([0-9a-fA-F-]{36})\\/telemetry\\/device$/;
+const TOPIC = /^mnm\/connectors\/([0-9a-fA-F-]{36})\/telemetry\/device$/;
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
 
 @Injectable()
@@ -73,7 +73,7 @@ export class TelemetryIngestionService implements OnModuleInit, OnModuleDestroy 
       }
       await this.telemetry.ingest(match[1], value);
     } catch (error) {
-      this.logger.warn(`Rejected telemetry message: ${error instanceof Error ? error.message : "invalid payload"}`);
+      this.logger.warn("Rejected telemetry message: " + (error instanceof Error ? error.message : "invalid payload"));
     }
   }
 }
