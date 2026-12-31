@@ -23,18 +23,25 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(), context.getClass()
     ]);
     if (isPublic) return true;
+
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const authorization = request.headers.authorization;
     if (!authorization?.startsWith("Bearer ")) throw new UnauthorizedException();
+
+    let payload: AccessTokenPayload;
     try {
-      const payload = await this.jwt.verifyAsync<AccessTokenPayload>(authorization.slice(7));
-      if (!payload.sub || !["global_admin", "client_admin", "operator", "viewer"].includes(payload.role)) throw new UnauthorizedException();
-      const user = await this.users.findOneBy({ id: payload.sub, status: "active" });
-      if (!user) throw new UnauthorizedException();
-      request.user = { userId: user.id, email: user.email, role: user.role };
-      return true;
+      payload = await this.jwt.verifyAsync<AccessTokenPayload>(authorization.slice(7));
     } catch {
       throw new UnauthorizedException("Invalid or expired access token");
     }
+    if (!payload.sub || !["global_admin", "client_admin", "operator", "viewer"].includes(payload.role)) {
+      throw new UnauthorizedException("Invalid access token claims");
+    }
+
+    // The database is authoritative: role changes and disabled accounts take effect immediately.
+    const user = await this.users.findOneBy({ id: payload.sub, status: "active" });
+    if (!user) throw new UnauthorizedException("Account is disabled or no longer exists");
+    request.user = { userId: user.id, email: user.email, role: user.role };
+    return true;
   }
 }
