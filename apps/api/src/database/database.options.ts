@@ -1,11 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { TypeOrmModuleOptions } from "@nestjs/typeorm";
-import { AuditEvent, ConnectorEnrollmentToken, EdgeConnector, Membership, NetworkDevice, Site, TelemetrySample, Tenant, User } from "./entities";
+import { AuditEvent, Client, ConnectorEnrollmentToken, EdgeConnector, Membership, NetworkDevice, Site, TelemetrySample, Tenant, User } from "./entities";
 
 export function databaseOptions(): TypeOrmModuleOptions {
   const common = {
-    entities: [Tenant, User, Membership, AuditEvent, Site, EdgeConnector, ConnectorEnrollmentToken, NetworkDevice, TelemetrySample],
+    entities: [Tenant, Client, User, Membership, AuditEvent, Site, EdgeConnector, ConnectorEnrollmentToken, NetworkDevice, TelemetrySample],
     autoLoadEntities: true,
     synchronize: false,
     migrationsRun: false,
