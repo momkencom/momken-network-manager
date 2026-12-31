@@ -3,7 +3,7 @@ import { JwtService } from "@nestjs/jwt";
 import { InjectDataSource } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
 import { DataSource } from "typeorm";
-import { AuditEvent, User, UserRole } from "../database/entities";
+import { AuditEvent, User } from "../database/entities";
 import { CreateCustomerUserDto, LoginDto } from "./auth.dto";
 import { AuthenticatedUser } from "./auth.decorators";
 import { normalizeEmail } from "./auth.helpers";
