@@ -13,7 +13,7 @@ import { StatusBadge } from './components/status-badge'
 import { apiRequest, errorMessage, type Connector, type Site } from './api'
 
 export function ConnectorsPage() {
-  const isAdmin = useAuthStore((state) => state.auth.user?.role === 'admin')
+  const isAdmin = useAuthStore((state) => state.auth.user?.role === 'client_admin')
   const client = useQueryClient(); const [name, setName] = useState(''); const [siteId, setSiteId] = useState(''); const [kind, setKind] = useState('linux_go'); const [token, setToken] = useState('')
   const sites = useQuery({ queryKey: ['sites'], queryFn: () => apiRequest<Site[]>('/sites') })
   const query = useQuery({ queryKey: ['connectors'], queryFn: () => apiRequest<Connector[]>('/edge/connectors') })
