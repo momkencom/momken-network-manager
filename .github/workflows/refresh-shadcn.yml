@@ -88,8 +88,8 @@ jobs:
           import_line = 'import { useDirection } from "@/components/ui/direction"'
           if import_line not in source:
               source = source.replace(
-                  'import { cn } from "cn"\\n',
-                  'import { cn } from "cn"\\n' + import_line + "\\n",
+                  'import { cn } from "cn"',
+                  'import { cn } from "cn"\\n' + import_line,
                   1,
               )
           start = source.index("function DropdownMenu(")
