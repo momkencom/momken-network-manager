@@ -42,6 +42,9 @@ jobs:
           input label popover radio-group scroll-area select separator sheet
           sidebar skeleton sonner switch table tabs textarea tooltip
 
+      - name: Apply official shadcn RTL migration
+        run: pnpm dlx shadcn@latest migrate rtl --cwd apps/web --yes
+
       - name: Apply RTL direction to portals and manually migrate complex components
         run: |
           python - <<'PY'
@@ -233,6 +236,9 @@ jobs:
 
       - name: Build web workspace
         run: pnpm --filter @mnm/web build
+
+      - name: Remove generated route tree from source changes
+        run: rm -f apps/web/src/routeTree.gen.ts
 
       - name: Commit refreshed components
         run: |
