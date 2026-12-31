@@ -9,7 +9,7 @@ export type ConnectorStatus = "pending_enrollment" | "awaiting_certificate" | "a
 export class EdgeConnector {
   @PrimaryColumn({ type: "varchar", length: 36 }) id!: string;
   @Column({ name: "tenant_id", type: "varchar", length: 36, nullable: true }) tenantId!: string | null;
-  @Column({ name: "user_id", type: "varchar", length: 36, nullable: true }) userId!: string | null;
+  @Column({ name: "user_id", type: "varchar", length: 36 }) userId!: string;
   @Column({ name: "site_id", type: "varchar", length: 36 }) siteId!: string;
   @Column({ type: "varchar", length: 120 }) name!: string;
   @Column({ type: "varchar", length: 32 }) kind!: ConnectorKind;
