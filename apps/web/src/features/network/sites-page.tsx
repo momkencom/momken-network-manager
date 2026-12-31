@@ -14,7 +14,7 @@ import { apiRequest, errorMessage, type Site } from './api'
 
 export function SitesPage() {
   const role = useAuthStore((state) => state.auth.user?.role)
-  const canManage = role === 'admin' || role === 'operator'
+  const canManage = role === 'client_admin' || role === 'operator'
   const client = useQueryClient(); const [name, setName] = useState(''); const [slug, setSlug] = useState('')
   const query = useQuery({ queryKey: ['sites'], queryFn: () => apiRequest<Site[]>('/sites') })
   const mutation = useMutation({ mutationFn: () => apiRequest<Site>('/sites', { method: 'POST', body: JSON.stringify({ name, slug }) }), onSuccess: async () => { setName(''); setSlug(''); await client.invalidateQueries({ queryKey: ['sites'] }); toast.success('تم إنشاء الموقع') }, onError: (e) => toast.error(errorMessage(e)) })
