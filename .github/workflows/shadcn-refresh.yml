@@ -46,7 +46,7 @@ jobs:
           source = source.replace("        orientation='horizontal'", "")
           source = source.replace(
               "      </ScrollArea>",
-              "        <ScrollBar orientation='horizontal' />\\n      </ScrollArea>",
+              "        <ScrollBar orientation='horizontal' />\n      </ScrollArea>",
           )
           path.write_text(source)
           PY
