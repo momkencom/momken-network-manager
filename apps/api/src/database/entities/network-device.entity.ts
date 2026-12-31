@@ -12,7 +12,7 @@ export type DeviceStatus = "unknown" | "online" | "offline" | "degraded";
 export class NetworkDevice {
  @PrimaryColumn({type:"varchar",length:36}) id!:string;
  @Column({name:"tenant_id",type:"varchar",length:36,nullable:true}) tenantId!:string|null;
- @Column({name:"user_id",type:"varchar",length:36,nullable:true}) userId!:string|null;
+ @Column({name:"user_id",type:"varchar",length:36}) userId!:string;
  @Column({name:"site_id",type:"varchar",length:36}) siteId!:string;
  @Column({name:"connector_id",type:"varchar",length:36,nullable:true}) connectorId!:string|null;
  @Column({type:"varchar",length:120}) name!:string;
