@@ -3,7 +3,8 @@ import { useAuthStore } from '@/stores/auth-store'
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
 export type UserRole = 'global_admin' | 'client_admin' | 'operator' | 'viewer'
-export type User = { id: string; email: string; role: UserRole }
+export type User = { id: string; email: string; role: UserRole; status?: 'active' | 'disabled' }
+export type CustomerAccount = { id: string; email: string; role: Exclude<UserRole, 'global_admin'>; status: 'active' | 'disabled'; createdAt: string }
 export type AuthResponse = { accessToken: string; tokenType: 'Bearer'; expiresIn: number; user: User }
 export type Site = { id: string; name: string; slug: string; location?: string | null; status?: string }
 export type Connector = { id: string; siteId: string; name: string; kind: string; status: string; createdAt?: string }
