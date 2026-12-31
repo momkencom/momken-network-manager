@@ -3,9 +3,11 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from "typeorm"
 @Entity({ name: "telemetry_samples" })
 @Index("uq_telemetry_stream_sequence_metric", ["connectorId", "deviceId", "sequence", "metricName"], { unique: true })
 @Index("ix_telemetry_device_observed", ["tenantId", "deviceId", "observedAt"])
+@Index("ix_telemetry_user_device_observed", ["userId", "deviceId", "observedAt"])
 export class TelemetrySample {
   @PrimaryColumn({ type: "varchar", length: 36 }) id!: string;
   @Column({ name: "tenant_id", type: "varchar", length: 36 }) tenantId!: string;
+  @Column({ name: "user_id", type: "varchar", length: 36, nullable: true }) userId!: string | null;
   @Column({ name: "connector_id", type: "varchar", length: 36 }) connectorId!: string;
   @Column({ name: "device_id", type: "varchar", length: 36 }) deviceId!: string;
   @Column({ type: "varchar", length: 36 }) sequence!: string;
