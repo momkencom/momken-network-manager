@@ -7,7 +7,7 @@ import { Repository } from "typeorm";
 import { User } from "../database/entities";
 import { IS_PUBLIC_KEY, AuthenticatedUser } from "./auth.decorators";
 
-interface AccessTokenPayload { sub: string; role: string; }
+interface AccessTokenPayload { sub: string; role: "global_admin" | "client_admin" | "operator" | "viewer"; }
 type AuthenticatedRequest = Request & { user?: AuthenticatedUser };
 
 @Injectable()
@@ -28,7 +28,7 @@ export class JwtAuthGuard implements CanActivate {
     if (!authorization?.startsWith("Bearer ")) throw new UnauthorizedException();
     try {
       const payload = await this.jwt.verifyAsync<AccessTokenPayload>(authorization.slice(7));
-      if (!payload.sub) throw new UnauthorizedException();
+      if (!payload.sub || !["global_admin", "client_admin", "operator", "viewer"].includes(payload.role)) throw new UnauthorizedException();
       const user = await this.users.findOneBy({ id: payload.sub, status: "active" });
       if (!user) throw new UnauthorizedException();
       request.user = { userId: user.id, email: user.email, role: user.role };
