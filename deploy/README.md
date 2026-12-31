@@ -11,10 +11,9 @@ no published host ports.
 2. Create or update the Docker Compose application from https://github.com/momkencom/momken-network-manager.
 3. Select the main branch after the deployment changes have been reviewed and merged.
 4. Set Base Directory to `/deploy` and Docker Compose Location to `/compose.production.yaml`.
-5. Configure `https://mnm.momken.com` for the Compose service `web`, **target port 80**.
-   The web container runs Nginx on port 80 and the Compose service exposes port 80.
-   Do not configure port 3000: that port is not listening in the production web image
-   and will cause the reverse proxy to return HTTP 502.
+5. Configure `https://mnm.momken.com` for the Compose service `web`, **target port 3000**.
+   The web container runs Nginx on port 3000 and the Compose service exposes port 3000.
+   Keep Coolify's upstream target at 3000; do not configure port 80.
 6. Point the DNS A/AAAA record for `mnm.momken.com` to the Coolify server. DNS is not changed by this repository.
 
 ## Secrets and runtime configuration
