@@ -119,6 +119,32 @@ describe("AuthService user-owned accounts", () => {
     })).resolves.toMatchObject({ userId: "customer-1", actorUserId: "global-1" });
   });
 
+  it("changes the authenticated user's password and writes an audit event", async () => {
+    await dataSource.getRepository(User).save({
+      id: "customer-1", email: "customer@example.com",
+      passwordHash: await passwords.hash("old-password-123"),
+      role: "client_admin", status: "active"
+    });
+    await expect(auth.changePassword("customer-1", {
+      currentPassword: "old-password-123", newPassword: "new-password-456"
+    }, "127.0.0.1")).resolves.toEqual({ updated: true });
+    const user = await dataSource.getRepository(User).findOneByOrFail({ id: "customer-1" });
+    expect(await passwords.verify(user.passwordHash, "new-password-456")).toBe(true);
+    expect(await dataSource.getRepository(AuditEvent).findOneByOrFail({ action: "user.password_changed" }))
+      .toMatchObject({ userId: "customer-1", actorUserId: "customer-1" });
+  });
+
+  it("rejects a password change when the current password is wrong", async () => {
+    await dataSource.getRepository(User).save({
+      id: "customer-1", email: "customer@example.com",
+      passwordHash: await passwords.hash("old-password-123"),
+      role: "client_admin", status: "active"
+    });
+    await expect(auth.changePassword("customer-1", {
+      currentPassword: "wrong-password", newPassword: "new-password-456"
+    }, null)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it("returns the authenticated user's current role from the database", async () => {
     await dataSource.getRepository(User).save({
       id: "customer-1", email: "admin@example.com",
