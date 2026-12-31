@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PageShell } from './components/page-shell'
 import { useAuthStore } from '@/stores/auth-store'
 import { StatusBadge } from './components/status-badge'
-import { apiRequest, errorMessage, type Device, type Site } from './api'
+import { apiRequest, errorMessage, type Connector, type Device, type Site } from './api'
 import { formatDate } from './status'
 
 export function DevicesPage() {
@@ -22,16 +22,19 @@ export function DevicesPage() {
   const [search, setSearch] = useState('')
   const [name, setName] = useState('')
   const [siteId, setSiteId] = useState('')
+  const [connectorId, setConnectorId] = useState('')
   const [vendor, setVendor] = useState('mikrotik')
   const [model, setModel] = useState('')
   const [protocol, setProtocol] = useState('manual')
   const [address, setAddress] = useState('')
   const sites = useQuery({ queryKey: ['sites'], queryFn: () => apiRequest<Site[]>('/sites') })
+  const connectors = useQuery({ queryKey: ['connectors'], queryFn: () => apiRequest<Connector[]>('/edge/connectors') })
+  const availableConnectors = (connectors.data ?? []).filter((connector) => connector.siteId === siteId && connector.status === 'active')
   const query = useQuery({ queryKey: ['devices'], queryFn: () => apiRequest<Device[]>('/devices') })
   const rows = useMemo(() => (query.data ?? []).filter((device) => `${device.name} ${device.vendor} ${device.model ?? ''} ${device.managementAddress ?? ''}`.toLowerCase().includes(search.toLowerCase())), [query.data, search])
   const mutation = useMutation({
-    mutationFn: () => apiRequest<Device>('/devices', { method: 'POST', body: JSON.stringify({ name: name.trim(), siteId, vendor, model: model.trim() || undefined, managementProtocol: protocol, managementAddress: address.trim() || undefined }) }),
-    onSuccess: async () => { setOpen(false); setName(''); setModel(''); setAddress(''); setSiteId(''); await client.invalidateQueries({ queryKey: ['devices'] }); toast.success('تم تسجيل الجهاز بنجاح') },
+    mutationFn: () => apiRequest<Device>('/devices', { method: 'POST', body: JSON.stringify({ name: name.trim(), siteId, connectorId: connectorId || undefined, vendor, model: model.trim() || undefined, managementProtocol: protocol, managementAddress: address.trim() || undefined }) }),
+    onSuccess: async () => { setOpen(false); setName(''); setModel(''); setAddress(''); setSiteId(''); setConnectorId(''); await client.invalidateQueries({ queryKey: ['devices'] }); toast.success('تم تسجيل الجهاز بنجاح') },
     onError: (error) => toast.error(errorMessage(error)),
   })
   function submit(event: FormEvent) { event.preventDefault(); mutation.mutate() }
@@ -56,7 +59,8 @@ export function DevicesPage() {
       <Dialog open={open} onOpenChange={setOpen}><DialogContent className='max-h-[90svh] overflow-y-auto'><DialogHeader><DialogTitle>إضافة جهاز إلى الشبكة</DialogTitle><DialogDescription>سجّل بيانات الجهاز الأساسية. ستظهر حالته كغير معروفة حتى وصول بيانات فعلية.</DialogDescription></DialogHeader>
         <form id='create-device-form' onSubmit={submit} className='grid gap-4'>
           <div className='grid gap-2'><Label htmlFor='device-name'>اسم الجهاز</Label><Input id='device-name' autoFocus value={name} onChange={(e) => setName(e.target.value)} required placeholder='مثال: راوتر التوزيع الرئيسي' /></div>
-          <div className='grid gap-2'><Label htmlFor='device-site'>الموقع</Label><select id='device-site' className='h-10 rounded-md border border-input bg-background px-3 text-sm' value={siteId} onChange={(e) => setSiteId(e.target.value)} required><option value=''>اختر الموقع</option>{(sites.data ?? []).map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}</select></div>
+          <div className='grid gap-2'><Label htmlFor='device-site'>الموقع</Label><select id='device-site' className='h-10 rounded-md border border-input bg-background px-3 text-sm' value={siteId} onChange={(e) => { setSiteId(e.target.value); setConnectorId('') }} required><option value=''>اختر الموقع</option>{(sites.data ?? []).map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}</select></div>
+          <div className='grid gap-2'><Label htmlFor='device-connector'>الموصل الطرفي <span className='font-normal text-muted-foreground'>(اختياري)</span></Label><select id='device-connector' className='h-10 rounded-md border border-input bg-background px-3 text-sm' value={connectorId} onChange={(e) => setConnectorId(e.target.value)} disabled={!siteId || availableConnectors.length === 0}><option value=''>بدون موصل مرتبط</option>{availableConnectors.map((connector) => <option key={connector.id} value={connector.id}>{connector.name}</option>)}</select><p className='text-xs text-muted-foreground'>تظهر الموصلات النشطة المرتبطة بالموقع المختار فقط.</p></div>
           <div className='grid gap-2 sm:grid-cols-2'><div className='grid gap-2'><Label htmlFor='device-vendor'>الشركة المصنعة</Label><select id='device-vendor' className='h-10 rounded-md border border-input bg-background px-3 text-sm' value={vendor} onChange={(e) => setVendor(e.target.value)}><option value='mikrotik'>MikroTik</option><option value='ubiquiti'>Ubiquiti</option><option value='tp_link'>TP-Link</option><option value='totolink'>TOTOLINK</option><option value='generic_snmp'>Generic SNMP</option></select></div><div className='grid gap-2'><Label htmlFor='device-model'>الموديل</Label><Input id='device-model' value={model} onChange={(e) => setModel(e.target.value)} placeholder='اختياري' /></div></div>
           <div className='grid gap-2'><Label htmlFor='device-protocol'>بروتوكول الإدارة</Label><select id='device-protocol' className='h-10 rounded-md border border-input bg-background px-3 text-sm' value={protocol} onChange={(e) => setProtocol(e.target.value)}><option value='manual'>يدوي</option><option value='routeros_api'>RouterOS API</option><option value='snmp_v2c'>SNMP v2c</option><option value='snmp_v3'>SNMP v3</option><option value='controller'>Controller</option></select></div>
           <div className='grid gap-2'><Label htmlFor='device-address'>عنوان الإدارة <span className='font-normal text-muted-foreground'>(اختياري)</span></Label><Input id='device-address' dir='ltr' value={address} onChange={(e) => setAddress(e.target.value)} placeholder='192.0.2.1' /></div>
