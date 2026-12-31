@@ -80,7 +80,23 @@ export function Dashboard() {
             <Button variant='ghost' size='sm' asChild><Link to='/devices'>عرض الكل <ArrowLeft className='ms-1 size-4' /></Link></Button>
           </CardHeader>
           <CardContent>
-            <div className='overflow-x-auto'>
+            <div className='grid gap-2 md:hidden'>
+              {deviceRows.slice(0, 6).map((device) => (
+                <Link key={device.id} to='/devices' className='rounded-xl border bg-card p-3 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'>
+                  <div className='flex items-start justify-between gap-3'>
+                    <div className='min-w-0'>
+                      <p className='truncate text-sm font-semibold'>{device.name}</p>
+                      <p className='mt-1 truncate text-xs text-muted-foreground'>{siteRows.find((site) => site.id === device.siteId)?.name ?? '—'} · {device.vendor.replace(/_/g, ' ')}</p>
+                    </div>
+                    <StatusBadge status={device.status} />
+                  </div>
+                  <p className='mt-3 text-xs text-muted-foreground'>آخر ظهور: {formatDate(device.lastSeenAt)}</p>
+                </Link>
+              ))}
+              {loading && <div className='rounded-xl border p-4 text-center text-sm text-muted-foreground'>جارٍ تحميل بيانات الأجهزة...</div>}
+              {!loading && deviceRows.length === 0 && <div className='rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground'>لا توجد أجهزة مسجلة حتى الآن.</div>}
+            </div>
+            <div className='hidden overflow-x-auto md:block'>
               <Table>
                 <TableHeader><TableRow><TableHead>الجهاز</TableHead><TableHead>الموقع</TableHead><TableHead>الشركة</TableHead><TableHead>الحالة</TableHead><TableHead>آخر ظهور</TableHead></TableRow></TableHeader>
                 <TableBody>
