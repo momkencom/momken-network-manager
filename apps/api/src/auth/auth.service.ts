@@ -3,8 +3,9 @@ import { JwtService } from "@nestjs/jwt";
 import { InjectDataSource } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
 import { DataSource } from "typeorm";
-import { AuditEvent, Membership, Tenant, User } from "../database/entities";
-import { LoginDto, RegisterDto } from "./auth.dto";
+import { AuditEvent, User, UserRole } from "../database/entities";
+import { CreateCustomerUserDto, LoginDto } from "./auth.dto";
+import { AuthenticatedUser } from "./auth.decorators";
 import { normalizeEmail } from "./auth.helpers";
 import { PasswordService } from "./password.service";
 
@@ -16,65 +17,49 @@ export class AuthService {
     private readonly jwt: JwtService
   ) {}
 
-  async register(input: RegisterDto, ipAddress: string | null) {
+  async createCustomerUser(input: CreateCustomerUserDto, actor: AuthenticatedUser, ipAddress: string | null) {
     const email = normalizeEmail(input.email);
     const passwordHash = await this.passwords.hash(input.password);
-    const created = await this.dataSource.transaction(async (manager) => {
-      const tenants = manager.getRepository(Tenant);
+    return this.dataSource.transaction(async manager => {
       const users = manager.getRepository(User);
-      const memberships = manager.getRepository(Membership);
-      if (await tenants.findOneBy({ slug: input.tenantSlug })) {
-        throw new ConflictException("Tenant slug is already registered");
-      }
-      if (await users.findOneBy({ email })) {
-        throw new ConflictException("Email is already registered");
-      }
-      const tenant = await tenants.save(tenants.create({
-        id: randomUUID(), name: input.organizationName.trim(), slug: input.tenantSlug, status: "active"
-      }));
+      if (await users.findOneBy({ email })) throw new ConflictException("Email is already registered");
       const user = await users.save(users.create({
-        id: randomUUID(), email, passwordHash, status: "active"
-      }));
-      const membership = await memberships.save(memberships.create({
-        id: randomUUID(), tenantId: tenant.id, userId: user.id, role: "admin", isActive: true
+        id: randomUUID(), email, passwordHash, role: "client_admin", status: "active"
       }));
       await manager.getRepository(AuditEvent).save({
-        id: randomUUID(), tenantId: tenant.id, actorUserId: user.id,
-        action: "tenant.registered", ipAddress
+        id: randomUUID(), tenantId: null, userId: user.id, actorUserId: actor.userId,
+        action: "user.customer_account_created", ipAddress
       });
-      return { tenant, user, membership };
+      return { id: user.id, email: user.email, role: user.role, status: user.status, createdAt: user.createdAt };
     });
-    return this.issueAccessToken(created.user, created.tenant, created.membership.role);
   }
 
   async login(input: LoginDto, ipAddress: string | null) {
     const email = normalizeEmail(input.email);
     const user = await this.dataSource.getRepository(User).findOneBy({ email });
     if (!user || user.status !== "active" || !(await this.passwords.verify(user.passwordHash, input.password))) {
-      throw new UnauthorizedException("Invalid tenant, email or password");
-    }
-    const membership = await this.dataSource.getRepository(Membership).findOne({
-      where: { userId: user.id, isActive: true, tenant: { slug: input.tenantSlug } },
-      relations: { tenant: true }
-    });
-    if (!membership || membership.tenant.status !== "active") {
-      throw new UnauthorizedException("Invalid tenant, email or password");
+      throw new UnauthorizedException("Invalid email or password");
     }
     await this.dataSource.getRepository(AuditEvent).save({
-      id: randomUUID(), tenantId: membership.tenantId, actorUserId: user.id,
+      id: randomUUID(), tenantId: null, userId: user.id, actorUserId: user.id,
       action: "auth.login", ipAddress
     });
-    return this.issueAccessToken(user, membership.tenant, membership.role);
+    return this.issueAccessToken(user);
   }
 
-  private async issueAccessToken(user: User, tenant: Tenant, role: Membership["role"]) {
-    const accessToken = await this.jwt.signAsync({ sub: user.id, tenantId: tenant.id, email: user.email });
+  async me(userId: string) {
+    const user = await this.dataSource.getRepository(User).findOneBy({ id: userId, status: "active" });
+    if (!user) throw new UnauthorizedException("Account is not active");
+    return { id: user.id, email: user.email, role: user.role, status: user.status, createdAt: user.createdAt };
+  }
+
+  private async issueAccessToken(user: User) {
+    const accessToken = await this.jwt.signAsync({ sub: user.id, role: user.role });
     return {
       accessToken,
       tokenType: "Bearer",
       expiresIn: Number(process.env.JWT_ACCESS_TOKEN_TTL ?? 900),
-      user: { id: user.id, email: user.email, role },
-      tenant: { id: tenant.id, name: tenant.name, slug: tenant.slug }
+      user: { id: user.id, email: user.email, role: user.role }
     };
   }
 }
