@@ -6,10 +6,13 @@ export type ManagementProtocol = typeof MANAGEMENT_PROTOCOLS[number];
 export type DeviceStatus = "unknown" | "online" | "offline" | "degraded";
 @Entity({ name: "network_devices" })
 @Index("ix_network_devices_tenant_site", ["tenantId", "siteId"])
+@Index("ix_network_devices_user_site", ["userId", "siteId"])
 @Index("ix_network_devices_tenant_status", ["tenantId", "status"])
+@Index("ix_network_devices_user_status", ["userId", "status"])
 export class NetworkDevice {
  @PrimaryColumn({type:"varchar",length:36}) id!:string;
  @Column({name:"tenant_id",type:"varchar",length:36}) tenantId!:string;
+ @Column({name:"user_id",type:"varchar",length:36,nullable:true}) userId!:string|null;
  @Column({name:"site_id",type:"varchar",length:36}) siteId!:string;
  @Column({name:"connector_id",type:"varchar",length:36,nullable:true}) connectorId!:string|null;
  @Column({type:"varchar",length:120}) name!:string;
