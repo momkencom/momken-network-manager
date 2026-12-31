@@ -17,7 +17,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
 
   beforeEach(() => {
     sites = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
-    connectors = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
+    connectors = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
     tokens = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x), createQueryBuilder: jest.fn() };
     audit = { create: jest.fn(x => x), save: jest.fn(async x => x) };
     dataSource = { transaction: jest.fn() };
@@ -34,6 +34,15 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     expect(audit.save).toHaveBeenCalledWith(expect.objectContaining({
       action: "site.created", userId, tenantId: null
     }));
+  });
+
+  it("lists only connectors owned by the authenticated user", async () => {
+    connectors.find.mockResolvedValue([]);
+    await service.listConnectors(user);
+    expect(connectors.find).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId }, order: { createdAt: "DESC" }
+    }));
+    expect(connectors.find.mock.calls[0][0].select).not.toContain("privateKey");
   });
 
   it("does not allow a connector to reference another user's site", async () => {
