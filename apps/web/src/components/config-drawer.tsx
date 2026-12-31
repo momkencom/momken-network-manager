@@ -132,7 +132,7 @@ function RadioGroupItem({
     <RadioGroupPrimitive.Item
       value={item.value}
       className={cn('group outline-none', 'transition duration-200 ease-in')}
-      aria-label={`Select ${item.label.toLowerCase()}`}
+      aria-label={`اختيار ${item.label}`}
       aria-describedby={`${item.value}-description`}
     >
       <div
@@ -143,7 +143,7 @@ function RadioGroupItem({
         )}
         role='img'
         aria-hidden='false'
-        aria-label={`${item.label} option preview`}
+        aria-label={`معاينة خيار ${item.label}`}
       >
         <CircleCheck
           className={cn(
