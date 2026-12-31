@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { AuthenticatedUser, CurrentUser, Public, Roles } from "./auth.decorators";
-import { CreateCustomerUserDto, LoginDto } from "./auth.dto";
+import { CreateCustomerUserDto, LoginDto, UpdateCustomerUserStatusDto } from "./auth.dto";
 import { AuthService } from "./auth.service";
 
 @Controller("auth")
@@ -21,6 +21,12 @@ export class AuthController {
   }
 
   @Roles("global_admin")
+  @Get("users")
+  listCustomerUsers() {
+    return this.auth.listCustomerUsers();
+  }
+
+  @Roles("global_admin")
   @Post("users")
   createCustomerUser(
     @Body() input: CreateCustomerUserDto,
@@ -28,5 +34,16 @@ export class AuthController {
     @Req() request: Request
   ) {
     return this.auth.createCustomerUser(input, actor, request.ip ?? null);
+  }
+
+  @Roles("global_admin")
+  @Patch("users/:id/status")
+  updateCustomerUserStatus(
+    @Param("id") id: string,
+    @Body() input: UpdateCustomerUserStatusDto,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Req() request: Request
+  ) {
+    return this.auth.updateCustomerUserStatus(id, input.status, actor, request.ip ?? null);
   }
 }
