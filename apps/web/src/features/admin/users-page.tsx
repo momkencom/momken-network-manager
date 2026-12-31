@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageShell } from '@/features/network/components/page-shell'
@@ -22,6 +23,7 @@ export function UsersPage() {
   const queryClient = useQueryClient()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [role, setRole] = useState<Exclude<UserRole, 'global_admin'>>('client_admin')
 
   const accounts = useQuery({
     queryKey: ['admin', 'customer-accounts'],
@@ -32,11 +34,12 @@ export function UsersPage() {
   const createAccount = useMutation({
     mutationFn: () => apiRequest<CustomerAccount>('/auth/users', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, role }),
     }),
     onSuccess: async () => {
       setEmail('')
       setPassword('')
+      setRole('client_admin')
       toast.success('تم إنشاء حساب العميل')
       await queryClient.invalidateQueries({ queryKey: ['admin', 'customer-accounts'] })
     },
@@ -79,6 +82,17 @@ export function UsersPage() {
               <div className='grid gap-2'>
                 <Label htmlFor='customer-password'>كلمة المرور المؤقتة</Label>
                 <Input id='customer-password' dir='ltr' type='password' minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder='12 حرفاً على الأقل' />
+              </div>
+              <div className='grid gap-2'>
+                <Label>دور الحساب</Label>
+                <Select value={role} onValueChange={(value) => setRole(value as Exclude<UserRole, 'global_admin'>)}>
+                  <SelectTrigger><SelectValue placeholder='اختر الدور' /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='client_admin'>مدير الحساب</SelectItem>
+                    <SelectItem value='operator'>مشغّل</SelectItem>
+                    <SelectItem value='viewer'>مشاهد</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <Button type='submit' disabled={createAccount.isPending || !email.trim() || password.length < 12}>
                 {createAccount.isPending ? <Loader2 className='me-2 size-4 animate-spin' /> : <Plus className='me-2 size-4' />}
