@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: ci-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
@@ -34,6 +34,9 @@ jobs:
       JWT_SECRET: ci-only-secret-that-is-at-least-thirty-two-characters
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10.15.0
@@ -41,6 +44,19 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
+      - name: Refresh shadcn components and migrate RTL for the upgrade branch
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/shadcn-latest-rtl'
+        run: |
+          pnpm dlx shadcn@latest add --overwrite --yes --cwd apps/web alert-dialog alert avatar badge button calendar card checkbox collapsible command dialog direction dropdown-menu form input-otp input label popover radio-group scroll-area select separator sheet sidebar skeleton sonner switch table tabs textarea tooltip
+          pnpm dlx shadcn@latest migrate rtl --cwd apps/web --yes
+          pnpm install --no-frozen-lockfile
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(web): refresh shadcn components and RTL support"
+            git push origin HEAD:"${GITHUB_HEAD_REF}"
+          fi
       - name: Apply PostgreSQL schema migrations
         run: pnpm --filter @mnm/api migration:run
         timeout-minutes: 3
