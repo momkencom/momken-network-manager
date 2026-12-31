@@ -6,7 +6,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from "typeorm"
 @Index("ix_telemetry_user_device_observed", ["userId", "deviceId", "observedAt"])
 export class TelemetrySample {
   @PrimaryColumn({ type: "varchar", length: 36 }) id!: string;
-  @Column({ name: "tenant_id", type: "varchar", length: 36 }) tenantId!: string;
+  @Column({ name: "tenant_id", type: "varchar", length: 36, nullable: true }) tenantId!: string | null;
   @Column({ name: "user_id", type: "varchar", length: 36, nullable: true }) userId!: string | null;
   @Column({ name: "connector_id", type: "varchar", length: 36 }) connectorId!: string;
   @Column({ name: "device_id", type: "varchar", length: 36 }) deviceId!: string;
