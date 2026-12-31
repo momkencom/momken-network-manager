@@ -63,10 +63,21 @@ jobs:
               return_at = source.index("  return (", start)
               source = source[:return_at] + "  const dir = useDirection()\n\n" + source[return_at:]
 
-              marker = f'<{primitive_name}\n        data-slot="{slot_name}"'
-              if marker not in source:
+              import re
+              pattern = re.compile(
+                  r'(<'
+                  + re.escape(primitive_name)
+                  + r'\n(?P<indent>[ \\t]*)data-slot="'
+                  + re.escape(slot_name)
+                  + r'")'
+              )
+              source, count = pattern.subn(
+                  lambda match: match.group(1) + "\n" + match.group("indent") + "dir={dir}",
+                  source,
+                  count=1,
+              )
+              if count != 1:
                   raise SystemExit(f"Cannot find {primitive_name} slot {slot_name} in {path_name}")
-              source = source.replace(marker, marker + "\n        dir={dir}", 1)
               path.write_text(source)
 
           add_direction("alert-dialog.tsx", "AlertDialogContent", "AlertDialogPrimitive.Content", "alert-dialog-content")
