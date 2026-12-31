@@ -64,7 +64,7 @@ export class EdgeService {
   async enroll(input: EnrollConnectorDto) {
     const tokenHash = hashToken(input.bootstrapToken);
     const token = await this.tokens.findOneBy({ tokenHash });
-    if (!token || token.consumedAt || token.expiresAt.getTime() <= Date.now()) {
+    if (!token || !token.userId || token.consumedAt || token.expiresAt.getTime() <= Date.now()) {
       throw new UnauthorizedException("Invalid, expired, or already used enrollment token");
     }
 
