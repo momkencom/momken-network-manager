@@ -62,7 +62,7 @@ describe("AddUserOwnedResources migration", () => {
     const runner = db.createQueryRunner();
     try {
       await expect(new AddUserOwnedResources1798761600000().up(runner))
-        .rejects.toThrow(/tenant-b:0|tenant-a:1/);
+        .rejects.toThrow(/user-a:2/);
     } finally {
       await runner.release();
     }
