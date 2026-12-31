@@ -8,5 +8,5 @@ export class AuditEvent {
   @Column({ name: "actor_user_id", type: "varchar", length: 36, nullable: true }) actorUserId!: string | null;
   @Column({ type: "varchar", length: 80 }) action!: string;
   @Column({ name: "ip_address", type: "varchar", length: 64, nullable: true }) ipAddress!: string | null;
-  @CreateDateColumn({ name: "created_at", type: "timestamp" }) createdAt!: Date;
+  @CreateDateColumn({ name: "created_at" }) createdAt!: Date;
 }
