@@ -73,7 +73,7 @@ export function SitesPage() {
           <form id='create-site-form' onSubmit={submit} className='grid gap-4'>
             <div className='grid gap-2'><Label htmlFor='site-name'>اسم الموقع</Label><Input id='site-name' autoFocus value={name} onChange={(event) => setName(event.target.value)} minLength={2} required placeholder='مثال: فرع صنعاء' /></div>
             <div className='grid gap-2'><Label htmlFor='site-slug'>المعرّف الفريد</Label><Input id='site-slug' dir='ltr' value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase().replace(/\s+/g, '-'))} pattern='[a-z0-9]+(?:-[a-z0-9]+)*' required placeholder='sanaa-branch' /><p className='text-xs text-muted-foreground'>أحرف إنجليزية صغيرة وأرقام وشرطة فقط.</p></div>
-            <div className='grid gap-2'><Label htmlFor='site-location'>الوصف الجغرافي <span className='font-normal text-muted-foreground'>(اختياري)</span></Label><Input id='site-location' value={location} onChange={(event) => setLocation(event.target.value)} placeholder='المدينة أو الحي' /></div>
+            <div className='grid gap-2'><Label htmlFor='site-location'>الوصف الجغرافي <span className='font-normal text-muted-foreground'>(اختياري)</span></Label><Input id='site-location' minLength={2} value={location} onChange={(event) => setLocation(event.target.value)} placeholder='المدينة أو الحي' /></div>
           </form>
           <DialogFooter><Button variant='outline' type='button' onClick={() => setOpen(false)}>إلغاء</Button><Button type='submit' form='create-site-form' disabled={mutation.isPending || name.trim().length < 2 || !slug.trim()}>{mutation.isPending ? 'جارٍ الحفظ...' : 'حفظ الموقع'}</Button></DialogFooter>
         </DialogContent>
