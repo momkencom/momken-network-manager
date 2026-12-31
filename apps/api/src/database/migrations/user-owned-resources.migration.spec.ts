@@ -11,7 +11,7 @@ describe("AddUserOwnedResources migration", () => {
     await db.query("CREATE TABLE users (id varchar(36) PRIMARY KEY, email varchar(254))");
     await db.query("CREATE TABLE memberships (id varchar(36) PRIMARY KEY, tenant_id varchar(36), user_id varchar(36), role varchar(20))");
     for (const table of ["sites", "edge_connectors", "connector_enrollment_tokens", "network_devices", "telemetry_samples", "audit_events"]) {
-      await db.query(`CREATE TABLE "${table}" (id varchar(36) PRIMARY KEY, tenant_id varchar(36))`);
+      await db.query(`CREATE TABLE "${table}" (id varchar(36) PRIMARY KEY, tenant_id varchar(36)${table === "sites" ? ", slug varchar(120)" : ""})`);
     }
     await db.query("INSERT INTO tenants VALUES ('tenant-a')");
     await db.query("INSERT INTO users VALUES ('user-a','a@example.com')");
