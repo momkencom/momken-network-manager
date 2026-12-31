@@ -44,8 +44,8 @@ A customer user is associated with exactly one account: their own User identity.
 - Login uses email and password only; no tenant slug or client selector.
 - JWT claims: sub and role. No tenantId or clientId.
 - global_admin receives platform-wide permissions from role-based guards.
-- Customer roles are scoped to the authenticated sub user ID.
-- Self-registration policy remains controlled by the product's account-provisioning policy; no tenant registration flow is required.
+- Customer roles are scoped to the authenticated sub user ID. There is no subordinate-user or shared-account membership model.
+- Customer self-registration is disabled. Only Global Admin creates independent customer User accounts; customers do not create subordinate users or manage other accounts.
 - Password hashes remain Argon2id; credentials are never stored in plaintext.
 
 ## 5. Data-preserving migration
