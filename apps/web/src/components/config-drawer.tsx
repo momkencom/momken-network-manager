@@ -56,7 +56,7 @@ export function ConfigDrawer() {
         <SheetHeader className='pb-0 text-start'>
           <SheetTitle>إعدادات المظهر</SheetTitle>
           <SheetDescription>
-            Adjust the appearance and layout to suit your preferences.
+            اضبط مظهر المنصة وتخطيطها بما يناسب طريقة عملك.
           </SheetDescription>
         </SheetHeader>
         <div className='space-y-6 overflow-y-auto px-4'>
@@ -210,7 +210,7 @@ function ThemeConfig() {
         ))}
       </RadioGroupPrimitive.Root>
       <div id='theme-description' className='sr-only'>
-        Choose between system preference, light mode, or dark mode
+        اختر مظهر النظام أو الفاتح أو الداكن
       </div>
     </div>
   )
@@ -254,7 +254,7 @@ function SidebarConfig() {
         ))}
       </RadioGroupPrimitive.Root>
       <div id='sidebar-description' className='sr-only'>
-        Choose between inset, floating, or standard sidebar layout
+        اختر نمط الشريط الجانبي الداخلي أو العائم أو القياسي
       </div>
     </div>
   )
@@ -312,7 +312,7 @@ function LayoutConfig() {
         ))}
       </RadioGroupPrimitive.Root>
       <div id='layout-description' className='sr-only'>
-        Choose between default expanded, compact icon-only, or full layout mode
+        اختر التخطيط الافتراضي أو المصغر أو الكامل
       </div>
     </div>
   )
@@ -355,7 +355,7 @@ function DirConfig() {
         ))}
       </RadioGroupPrimitive.Root>
       <div id='direction-description' className='sr-only'>
-        Choose between left-to-right or right-to-left site direction
+        اختر اتجاه العرض من اليسار إلى اليمين أو من اليمين إلى اليسار
       </div>
     </div>
   )
