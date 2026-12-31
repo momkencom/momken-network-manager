@@ -82,8 +82,25 @@ jobs:
 
           add_direction("alert-dialog.tsx", "AlertDialogContent", "AlertDialogPrimitive.Content", "alert-dialog-content")
           add_direction("dialog.tsx", "DialogContent", "DialogPrimitive.Content", "dialog-content")
-          add_direction("dropdown-menu.tsx", "DropdownMenuContent", "DropdownMenuPrimitive.Content", "dropdown-menu-content")
-          add_direction("dropdown-menu.tsx", "DropdownMenuSubContent", "DropdownMenuPrimitive.SubContent", "dropdown-menu-sub-content")
+          # DropdownMenu direction is a Root prop (its Content types do not expose dir).
+          path = ROOT / "dropdown-menu.tsx"
+          source = path.read_text()
+          import_line = 'import { useDirection } from "@/components/ui/direction"'
+          if import_line not in source:
+              source = source.replace(
+                  'import { cn } from "cn"\\n',
+                  'import { cn } from "cn"\\n' + import_line + "\\n",
+                  1,
+              )
+          start = source.index("function DropdownMenu(")
+          return_at = source.index("  return <DropdownMenuPrimitive.Root", start)
+          source = source[:return_at] + "  const dir = useDirection()\\n" + source[return_at:]
+          source = source.replace(
+              '<DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />',
+              '<DropdownMenuPrimitive.Root data-slot="dropdown-menu" dir={dir} {...props} />',
+              1,
+          )
+          path.write_text(source)
           add_direction("popover.tsx", "PopoverContent", "PopoverPrimitive.Content", "popover-content")
           add_direction("select.tsx", "SelectContent", "SelectPrimitive.Content", "select-content")
           add_direction("sheet.tsx", "SheetContent", "SheetPrimitive.Content", "sheet-content")
