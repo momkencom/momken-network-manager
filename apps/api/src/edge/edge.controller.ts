@@ -18,6 +18,11 @@ export class EdgeController {
     return this.edge.listSites(user);
   }
 
+  @Get("edge/connectors")
+  listConnectors(@CurrentUser() user: AuthenticatedUser) {
+    return this.edge.listConnectors(user);
+  }
+
   @Post("sites/connectors")
   @Roles("client_admin")
   createConnector(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateConnectorDto) {
