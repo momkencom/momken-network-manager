@@ -56,6 +56,13 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
       "ELSE 'viewer' END"
     );
 
+    const auditTable = await queryRunner.getTable("audit_events");
+    const auditTenantColumn = auditTable?.findColumnByName("tenant_id");
+    if (!auditTenantColumn) throw new Error("audit_events.tenant_id is required for the ownership migration");
+    const nullableAuditTenantColumn = auditTenantColumn.clone();
+    nullableAuditTenantColumn.isNullable = true;
+    await queryRunner.changeColumn("audit_events", auditTenantColumn, nullableAuditTenantColumn);
+
     for (const table of this.ownedTables) {
       await queryRunner.addColumn(table, new TableColumn({
         name: "user_id",
@@ -85,6 +92,19 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
+    const nullAuditTenants: Array<{ count: number }> = await queryRunner.query(
+      "SELECT COUNT(*) AS count FROM audit_events WHERE tenant_id IS NULL"
+    );
+    if (Number(nullAuditTenants[0]?.count ?? 0) > 0) {
+      throw new Error("Cannot roll back user-owned accounts: audit events without legacy tenant ownership exist");
+    }
+    const auditTable = await queryRunner.getTable("audit_events");
+    const auditTenantColumn = auditTable?.findColumnByName("tenant_id");
+    if (auditTenantColumn) {
+      const requiredAuditTenantColumn = auditTenantColumn.clone();
+      requiredAuditTenantColumn.isNullable = false;
+      await queryRunner.changeColumn("audit_events", auditTenantColumn, requiredAuditTenantColumn);
+    }
     for (const table of [...this.ownedTables].reverse()) {
       await queryRunner.dropIndex(table, `ix_${table}_user_id`);
       await queryRunner.dropColumn(table, "user_id");
