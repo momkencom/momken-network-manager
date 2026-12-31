@@ -1,10 +1,55 @@
 import type { ReactNode } from 'react'
+import { Network } from 'lucide-react'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 
-export function PageShell({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return <><Header fixed><div className='min-w-0'><div className='text-sm font-semibold'>{title}</div><div className='hidden text-xs text-muted-foreground sm:block'>{description}</div></div><div className='ms-auto flex items-center gap-1'><Search placeholder='تنقل سريع بين الأقسام...'  /><ThemeSwitch /><ConfigDrawer /></div></Header><Main fluid><div className='mb-6'><h1 className='text-2xl font-bold tracking-tight'>{title}</h1><p className='mt-1 text-sm text-muted-foreground'>{description}</p></div>{children}</Main></>
+type PageShellProps = {
+  title: string
+  description: string
+  children: ReactNode
+  actions?: ReactNode
+  eyebrow?: string
+}
+
+export function PageShell({
+  title,
+  description,
+  children,
+  actions,
+  eyebrow = 'مركز عمليات الشبكة',
+}: PageShellProps) {
+  return (
+    <>
+      <Header fixed className='border-b border-border/70 bg-background/90 backdrop-blur-xl'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <span className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm'>
+            <Network className='size-4' />
+          </span>
+          <div className='min-w-0'>
+            <div className='truncate text-sm font-bold tracking-tight'>Momken Network Manager</div>
+            <div className='hidden text-[11px] text-muted-foreground sm:block'>منصة إدارة ومراقبة الشبكات</div>
+          </div>
+        </div>
+        <div className='ms-auto flex items-center gap-1 sm:gap-2'>
+          <Search placeholder='ابحث أو انتقل إلى قسم...' />
+          <ThemeSwitch />
+          <ConfigDrawer />
+        </div>
+      </Header>
+      <Main fluid className='mx-auto w-full max-w-[1600px] space-y-6 px-4 py-5 sm:px-6 sm:py-7 lg:px-8'>
+        <div className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
+          <div className='min-w-0'>
+            <p className='mb-1 text-xs font-semibold tracking-wide text-primary'>{eyebrow}</p>
+            <h1 className='text-2xl font-bold tracking-tight sm:text-[28px]'>{title}</h1>
+            <p className='mt-1.5 max-w-3xl text-sm leading-6 text-muted-foreground'>{description}</p>
+          </div>
+          {actions && <div className='flex shrink-0 flex-wrap items-center gap-2'>{actions}</div>}
+        </div>
+        {children}
+      </Main>
+    </>
+  )
 }
