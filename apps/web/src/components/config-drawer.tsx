@@ -2,19 +2,19 @@ import { type SVGProps } from 'react'
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui'
 import { CircleCheck, RotateCcw, Settings } from 'lucide-react'
 import { IconDir } from '@/assets/custom/icon-dir'
-import { Iconالتخطيطمدمج } from '@/assets/custom/icon-layout-compact'
-import { Iconالتخطيطافتراضي } from '@/assets/custom/icon-layout-default'
-import { IconالتخطيطFull } from '@/assets/custom/icon-layout-full'
-import { Iconالشريط الجانبيعائم } from '@/assets/custom/icon-sidebar-floating'
-import { Iconالشريط الجانبيداخلي } from '@/assets/custom/icon-sidebar-inset'
-import { Iconالشريط الجانبيالشريط الجانبي } from '@/assets/custom/icon-sidebar-sidebar'
-import { Iconالمظهرداكن } from '@/assets/custom/icon-theme-dark'
-import { Iconالمظهرفاتح } from '@/assets/custom/icon-theme-light'
-import { Iconالمظهرالنظام } from '@/assets/custom/icon-theme-system'
+import { IconLayoutCompact } from '@/assets/custom/icon-layout-compact'
+import { IconLayoutDefault } from '@/assets/custom/icon-layout-default'
+import { IconLayoutFull } from '@/assets/custom/icon-layout-full'
+import { IconSidebarFloating } from '@/assets/custom/icon-sidebar-floating'
+import { IconSidebarInset } from '@/assets/custom/icon-sidebar-inset'
+import { IconSidebarSidebar } from '@/assets/custom/icon-sidebar-sidebar'
+import { IconThemeDark } from '@/assets/custom/icon-theme-dark'
+import { IconThemeLight } from '@/assets/custom/icon-theme-light'
+import { IconThemeSystem } from '@/assets/custom/icon-theme-system'
 import { cn } from '@/lib/utils'
-import { useاتجاه الكتابة } from '@/context/direction-provider'
-import { type Collapsible, useالتخطيط } from '@/context/layout-provider'
-import { useالمظهر } from '@/context/theme-provider'
+import { useDirection } from '@/context/direction-provider'
+import { type Collapsible, useLayout } from '@/context/layout-provider'
+import { useTheme } from '@/context/theme-provider'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -25,19 +25,19 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
-import { useالشريط الجانبي } from './ui/sidebar'
+import { useSidebar } from './ui/sidebar'
 
 export function ConfigDrawer() {
-  const { setOpen } = useالشريط الجانبي()
-  const { resetDir } = useاتجاه الكتابة()
-  const { resetالمظهر } = useالمظهر()
-  const { resetالتخطيط } = useالتخطيط()
+  const { setOpen } = useSidebar()
+  const { resetDir } = useDirection()
+  const { resetTheme } = useTheme()
+  const { resetLayout } = useLayout()
 
-  const handleاستعادة الافتراضي = () => {
+  const handleReset = () => {
     setOpen(true)
     resetDir()
-    resetالمظهر()
-    resetالتخطيط()
+    resetTheme()
+    resetLayout()
   }
 
   return (
@@ -56,22 +56,22 @@ export function ConfigDrawer() {
         <SheetHeader className='pb-0 text-start'>
           <SheetTitle>إعدادات المظهر</SheetTitle>
           <SheetDescription>
-            اضبط مظهر المنصة وتخطيطها بما يناسب طريقة عملك.
+            Adjust the appearance and layout to suit your preferences.
           </SheetDescription>
         </SheetHeader>
         <div className='space-y-6 overflow-y-auto px-4'>
-          <المظهرConfig />
-          <الشريط الجانبيConfig />
-          <التخطيطConfig />
+          <ThemeConfig />
+          <SidebarConfig />
+          <LayoutConfig />
           <DirConfig />
         </div>
         <SheetFooter className='gap-2'>
           <Button
             variant='destructive'
-            onClick={handleاستعادة الافتراضي}
+            onClick={handleReset}
             aria-label='استعادة جميع الإعدادات إلى القيم الافتراضية'
           >
-            استعادة الافتراضي
+            Reset
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -81,14 +81,14 @@ export function ConfigDrawer() {
 
 function SectionTitle({
   title,
-  showاستعادة الافتراضي = false,
-  onاستعادة الافتراضي,
+  showReset = false,
+  onReset,
   resetAriaLabel,
   className,
 }: {
   title: string
-  showاستعادة الافتراضي?: boolean
-  onاستعادة الافتراضي?: () => void
+  showReset?: boolean
+  onReset?: () => void
   /** Shown on the small per-section reset (RotateCcw) for accessibility and tests. */
   resetAriaLabel?: string
   className?: string
@@ -101,13 +101,13 @@ function SectionTitle({
       )}
     >
       {title}
-      {showاستعادة الافتراضي && onاستعادة الافتراضي && (
+      {showReset && onReset && (
         <Button
           type='button'
           size='icon'
           variant='secondary'
           className='size-4 rounded-full'
-          onClick={onاستعادة الافتراضي}
+          onClick={onReset}
           aria-label={resetAriaLabel}
         >
           <RotateCcw className='size-3' />
@@ -119,14 +119,14 @@ function SectionTitle({
 
 function RadioGroupItem({
   item,
-  isالمظهر = false,
+  isTheme = false,
 }: {
   item: {
     value: string
     label: string
     icon: (props: SVGProps<SVGSVGElement>) => React.ReactElement
   }
-  isالمظهر?: boolean
+  isTheme?: boolean
 }) {
   return (
     <RadioGroupPrimitive.Item
@@ -155,7 +155,7 @@ function RadioGroupItem({
         />
         <item.icon
           className={cn(
-            !isالمظهر &&
+            !isTheme &&
               'fill-primary stroke-primary group-data-[state=unchecked]:fill-muted-foreground group-data-[state=unchecked]:stroke-muted-foreground'
           )}
           aria-hidden='true'
@@ -172,19 +172,19 @@ function RadioGroupItem({
   )
 }
 
-function المظهرConfig() {
-  const { defaultالمظهر, theme, setالمظهر } = useالمظهر()
+function ThemeConfig() {
+  const { defaultTheme, theme, setTheme } = useTheme()
   return (
     <div>
       <SectionTitle
         title='المظهر'
-        showاستعادة الافتراضي={theme !== defaultالمظهر}
-        onاستعادة الافتراضي={() => setالمظهر(defaultالمظهر)}
-        resetAriaLabel='استعادة الافتراضي theme preference to default'
+        showReset={theme !== defaultTheme}
+        onReset={() => setTheme(defaultTheme)}
+        resetAriaLabel='استعادة المظهر الافتراضي'
       />
       <RadioGroupPrimitive.Root
         value={theme}
-        onValueChange={setالمظهر}
+        onValueChange={setTheme}
         className='grid w-full max-w-md grid-cols-3 gap-4'
         aria-label='اختر مظهر المنصة'
         aria-describedby='theme-description'
@@ -193,38 +193,38 @@ function المظهرConfig() {
           {
             value: 'system',
             label: 'النظام',
-            icon: Iconالمظهرالنظام,
+            icon: IconThemeSystem,
           },
           {
             value: 'light',
             label: 'فاتح',
-            icon: Iconالمظهرفاتح,
+            icon: IconThemeLight,
           },
           {
             value: 'dark',
             label: 'داكن',
-            icon: Iconالمظهرداكن,
+            icon: IconThemeDark,
           },
         ].map((item) => (
-          <RadioGroupItem key={item.value} item={item} isالمظهر />
+          <RadioGroupItem key={item.value} item={item} isTheme />
         ))}
       </RadioGroupPrimitive.Root>
       <div id='theme-description' className='sr-only'>
-        اختر مظهر النظام أو الفاتح أو الداكن
+        Choose between system preference, light mode, or dark mode
       </div>
     </div>
   )
 }
 
-function الشريط الجانبيConfig() {
-  const { defaultVariant, variant, setVariant } = useالتخطيط()
+function SidebarConfig() {
+  const { defaultVariant, variant, setVariant } = useLayout()
   return (
     <div className='max-md:hidden'>
       <SectionTitle
         title='الشريط الجانبي'
-        showاستعادة الافتراضي={defaultVariant !== variant}
-        onاستعادة الافتراضي={() => setVariant(defaultVariant)}
-        resetAriaLabel='استعادة الافتراضي sidebar style to default'
+        showReset={defaultVariant !== variant}
+        onReset={() => setVariant(defaultVariant)}
+        resetAriaLabel='استعادة نمط الشريط الجانبي الافتراضي'
       />
       <RadioGroupPrimitive.Root
         value={variant}
@@ -237,32 +237,32 @@ function الشريط الجانبيConfig() {
           {
             value: 'inset',
             label: 'داخلي',
-            icon: Iconالشريط الجانبيداخلي,
+            icon: IconSidebarInset,
           },
           {
             value: 'floating',
             label: 'عائم',
-            icon: Iconالشريط الجانبيعائم,
+            icon: IconSidebarFloating,
           },
           {
             value: 'sidebar',
             label: 'الشريط الجانبي',
-            icon: Iconالشريط الجانبيالشريط الجانبي,
+            icon: IconSidebarSidebar,
           },
         ].map((item) => (
           <RadioGroupItem key={item.value} item={item} />
         ))}
       </RadioGroupPrimitive.Root>
       <div id='sidebar-description' className='sr-only'>
-        اختر نمط الشريط الجانبي الداخلي أو العائم أو القياسي
+        Choose between inset, floating, or standard sidebar layout
       </div>
     </div>
   )
 }
 
-function التخطيطConfig() {
-  const { open, setOpen } = useالشريط الجانبي()
-  const { defaultCollapsible, collapsible, setCollapsible } = useالتخطيط()
+function LayoutConfig() {
+  const { open, setOpen } = useSidebar()
+  const { defaultCollapsible, collapsible, setCollapsible } = useLayout()
 
   const radioState = open ? 'default' : collapsible
 
@@ -270,12 +270,12 @@ function التخطيطConfig() {
     <div className='max-md:hidden'>
       <SectionTitle
         title='التخطيط'
-        showاستعادة الافتراضي={radioState !== 'default'}
-        onاستعادة الافتراضي={() => {
+        showReset={radioState !== 'default'}
+        onReset={() => {
           setOpen(true)
           setCollapsible(defaultCollapsible)
         }}
-        resetAriaLabel='استعادة الافتراضي layout options to default'
+        resetAriaLabel='استعادة إعدادات التخطيط الافتراضية'
       />
       <RadioGroupPrimitive.Root
         value={radioState}
@@ -295,38 +295,38 @@ function التخطيطConfig() {
           {
             value: 'default',
             label: 'افتراضي',
-            icon: Iconالتخطيطافتراضي,
+            icon: IconLayoutDefault,
           },
           {
             value: 'icon',
             label: 'مدمج',
-            icon: Iconالتخطيطمدمج,
+            icon: IconLayoutCompact,
           },
           {
             value: 'offcanvas',
             label: 'كامل',
-            icon: IconالتخطيطFull,
+            icon: IconLayoutFull,
           },
         ].map((item) => (
           <RadioGroupItem key={item.value} item={item} />
         ))}
       </RadioGroupPrimitive.Root>
       <div id='layout-description' className='sr-only'>
-        اختر التخطيط الافتراضي أو المصغر أو الكامل
+        Choose between default expanded, compact icon-only, or full layout mode
       </div>
     </div>
   )
 }
 
 function DirConfig() {
-  const { defaultDir, dir, setDir } = useاتجاه الكتابة()
+  const { defaultDir, dir, setDir } = useDirection()
   return (
     <div>
       <SectionTitle
         title='اتجاه الكتابة'
-        showاستعادة الافتراضي={defaultDir !== dir}
-        onاستعادة الافتراضي={() => setDir(defaultDir)}
-        resetAriaLabel='استعادة الافتراضي text direction to default'
+        showReset={defaultDir !== dir}
+        onReset={() => setDir(defaultDir)}
+        resetAriaLabel='استعادة اتجاه الكتابة الافتراضي'
       />
       <RadioGroupPrimitive.Root
         value={dir}
@@ -355,7 +355,7 @@ function DirConfig() {
         ))}
       </RadioGroupPrimitive.Root>
       <div id='direction-description' className='sr-only'>
-        اختر اتجاه العرض من اليسار إلى اليمين أو من اليمين إلى اليسار
+        Choose between left-to-right or right-to-left site direction
       </div>
     </div>
   )
