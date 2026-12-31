@@ -1,37 +1,68 @@
-import { DataSource } from "typeorm";
-import { randomUUID } from "node:crypto";
-import {
-  AuditEvent, ConnectorEnrollmentToken, EdgeConnector, NetworkDevice, Site, TelemetrySample, User
-} from "../database/entities";
-import { EdgeService } from "../edge/edge.service";
-import { DevicesService } from "../devices/devices.service";
-import { TelemetryService } from "../telemetry/telemetry.service";
-
 describe("User-owned resources integration (SQLite)", () => {
-  let dataSource: DataSource;
-  let edge: EdgeService;
-  let devices: DevicesService;
-  let telemetry: TelemetryService;
+  let dataSource: import("typeorm").DataSource | undefined;
+  let edge: import("../edge/edge.service").EdgeService;
+  let devices: import("../devices/devices.service").DevicesService;
+  let telemetry: import("../telemetry/telemetry.service").TelemetryService;
+  let previousDbType: string | undefined;
+  let previousSqlitePath: string | undefined;
   const accountA = { userId: "account-a", email: "a@example.com", role: "client_admin" as const };
   const accountB = { userId: "account-b", email: "b@example.com", role: "client_admin" as const };
 
   beforeAll(async () => {
+    previousDbType = process.env.DB_TYPE;
+    previousSqlitePath = process.env.SQLITE_PATH;
+    process.env.DB_TYPE = "sqlite";
+    process.env.SQLITE_PATH = ":memory:";
+    jest.resetModules();
+
+    const [
+      { DataSource },
+      { databaseOptions },
+      entities,
+      { EdgeService },
+      { DevicesService },
+      { TelemetryService }
+    ] = await Promise.all([
+      import("typeorm"),
+      import("./database.options"),
+      import("./entities"),
+      import("../edge/edge.service"),
+      import("../devices/devices.service"),
+      import("../telemetry/telemetry.service")
+    ]);
+
     dataSource = new DataSource({
-      type: "better-sqlite3",
-      database: ":memory:",
-      entities: [User, AuditEvent, Site, EdgeConnector, ConnectorEnrollmentToken, NetworkDevice, TelemetrySample],
+      ...databaseOptions(),
       synchronize: true,
       dropSchema: true
-    });
+    } as import("typeorm").DataSourceOptions);
     await dataSource.initialize();
-    const repo = <T extends object>(entity: new () => T) => dataSource.getRepository(entity);
-    edge = new EdgeService(dataSource, repo(Site), repo(EdgeConnector), repo(ConnectorEnrollmentToken), repo(AuditEvent));
-    devices = new DevicesService(repo(NetworkDevice), repo(Site), repo(EdgeConnector), repo(AuditEvent));
-    telemetry = new TelemetryService(repo(EdgeConnector), repo(NetworkDevice), repo(TelemetrySample));
+    edge = new EdgeService(
+      dataSource,
+      dataSource.getRepository(entities.Site),
+      dataSource.getRepository(entities.EdgeConnector),
+      dataSource.getRepository(entities.ConnectorEnrollmentToken),
+      dataSource.getRepository(entities.AuditEvent)
+    );
+    devices = new DevicesService(
+      dataSource.getRepository(entities.NetworkDevice),
+      dataSource.getRepository(entities.Site),
+      dataSource.getRepository(entities.EdgeConnector),
+      dataSource.getRepository(entities.AuditEvent)
+    );
+    telemetry = new TelemetryService(
+      dataSource.getRepository(entities.EdgeConnector),
+      dataSource.getRepository(entities.NetworkDevice),
+      dataSource.getRepository(entities.TelemetrySample)
+    );
   });
 
   afterAll(async () => {
     if (dataSource?.isInitialized) await dataSource.destroy();
+    if (previousDbType === undefined) delete process.env.DB_TYPE;
+    else process.env.DB_TYPE = previousDbType;
+    if (previousSqlitePath === undefined) delete process.env.SQLITE_PATH;
+    else process.env.SQLITE_PATH = previousSqlitePath;
   });
 
   it("isolates site and connector listings, even when another account knows resource IDs", async () => {
@@ -86,7 +117,7 @@ describe("User-owned resources integration (SQLite)", () => {
     const siteB = await edge.createSite(accountB, { name: "B telemetry", slug: "telemetry-b" });
     const createdA = await edge.createConnector(accountA, { name: "A edge", siteId: siteA.id, kind: "linux_go" });
     const createdB = await edge.createConnector(accountB, { name: "B edge", siteId: siteB.id, kind: "linux_go" });
-    const connectors = dataSource.getRepository(EdgeConnector);
+    const connectors = dataSource!.getRepository((await import("./entities")).EdgeConnector);
     await connectors.update({ id: createdA.connector.id }, { status: "active" });
     await connectors.update({ id: createdB.connector.id }, { status: "active" });
     const deviceA = await devices.create(accountA, {
@@ -118,21 +149,23 @@ describe("User-owned resources integration (SQLite)", () => {
   });
 
   it("binds enrollment tokens to their persisted owner and connector", async () => {
+    const { ConnectorEnrollmentToken, EdgeConnector } = await import("./entities");
     const siteB = await edge.createSite(accountB, { name: "B enrollment", slug: "enroll-b" });
     const createdB = await edge.createConnector(accountB, { name: "B edge", siteId: siteB.id, kind: "linux_go" });
-    const token = await dataSource.getRepository(ConnectorEnrollmentToken).findOneByOrFail({
+    const token = await dataSource!.getRepository(ConnectorEnrollmentToken).findOneByOrFail({
       connectorId: createdB.connector.id
     });
     expect(token.userId).toBe(accountB.userId);
     expect(token.connectorId).toBe(createdB.connector.id);
     expect(token.tokenHash).not.toBe(createdB.bootstrapToken);
-    const connector = await dataSource.getRepository(EdgeConnector).findOneByOrFail({ id: token.connectorId });
+    const connector = await dataSource!.getRepository(EdgeConnector).findOneByOrFail({ id: token.connectorId });
     expect(connector.userId).toBe(token.userId);
   });
 
   it("persists audit events against the resource owner, not a caller-supplied tenant", async () => {
+    const { AuditEvent } = await import("./entities");
     const site = await edge.createSite(accountA, { name: "Audited", slug: "audited" });
-    const event = await dataSource.getRepository(AuditEvent).findOneByOrFail({
+    const event = await dataSource!.getRepository(AuditEvent).findOneByOrFail({
       userId: accountA.userId, action: "site.created"
     });
     expect(site.userId).toBe(accountA.userId);
