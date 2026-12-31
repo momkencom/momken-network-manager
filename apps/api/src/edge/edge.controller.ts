@@ -8,7 +8,7 @@ export class EdgeController {
   constructor(private readonly edge: EdgeService) {}
 
   @Post("sites")
-  @Roles("admin", "operator")
+  @Roles("client_admin", "operator")
   createSite(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateSiteDto) {
     return this.edge.createSite(user, input);
   }
@@ -19,7 +19,7 @@ export class EdgeController {
   }
 
   @Post("sites/connectors")
-  @Roles("admin")
+  @Roles("client_admin")
   createConnector(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateConnectorDto) {
     return this.edge.createConnector(user, input);
   }
@@ -31,7 +31,7 @@ export class EdgeController {
   }
 
   @Post("edge/connectors/:id/revoke")
-  @Roles("admin")
+  @Roles("client_admin")
   revoke(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.edge.revokeConnector(user, id);
   }
