@@ -48,7 +48,16 @@ export function DevicesPage() {
       </div>
       <Card>
         <CardHeader className='gap-3 sm:flex-row sm:items-center sm:justify-between'><div><CardTitle>جرد الأجهزة</CardTitle><CardDescription>{query.data?.length ?? 0} جهاز مسجل ضمن حسابك</CardDescription></div><div className='relative w-full sm:max-w-xs'><Search className='absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' /><Input aria-label='البحث في الأجهزة' placeholder='ابحث بالاسم أو الشركة...' className='ps-9' value={search} onChange={(e) => setSearch(e.target.value)} /></div></CardHeader>
-        <CardContent><div className='overflow-x-auto'><Table><TableHeader><TableRow><TableHead>الجهاز</TableHead><TableHead>الشركة / الموديل</TableHead><TableHead>بروتوكول الإدارة</TableHead><TableHead>الحالة</TableHead><TableHead>آخر ظهور</TableHead></TableRow></TableHeader><TableBody>
+        <CardContent>
+          <div className='grid gap-2 md:hidden'>
+            {rows.map((device) => <div key={device.id} className='rounded-lg border p-3'>
+              <div className='flex items-start justify-between gap-3'><div className='min-w-0'><p className='truncate font-semibold'>{device.name}</p><p className='mt-1 text-xs text-muted-foreground'>{device.vendor.replace(/_/g, ' ')}{device.model ? ` · ${device.model}` : ''}</p></div><StatusBadge status={device.status} /></div>
+              <div className='mt-3 flex items-center justify-between gap-2'><code dir='ltr' className='text-xs text-muted-foreground'>{device.managementProtocol}</code><span className='text-xs text-muted-foreground'>{formatDate(device.lastSeenAt)}</span></div>
+            </div>)}
+            {query.isLoading && <p className='py-6 text-center text-sm text-muted-foreground'>جارٍ تحميل الأجهزة...</p>}
+            {!query.isLoading && rows.length === 0 && <p className='py-6 text-center text-sm text-muted-foreground'>{search ? 'لا توجد نتائج مطابقة.' : 'لا توجد أجهزة في الجرد بعد.'}</p>}
+          </div>
+          <div className='hidden overflow-x-auto md:block'><Table><TableHeader><TableRow><TableHead>الجهاز</TableHead><TableHead>الشركة / الموديل</TableHead><TableHead>بروتوكول الإدارة</TableHead><TableHead>الحالة</TableHead><TableHead>آخر ظهور</TableHead></TableRow></TableHeader><TableBody>
           {rows.map((device) => <TableRow key={device.id}><TableCell><div className='flex items-center gap-2'><span className='flex size-8 items-center justify-center rounded-lg bg-muted'><Router className='size-4' /></span><span className='font-medium'>{device.name}</span></div></TableCell><TableCell><span className='capitalize'>{device.vendor.replace(/_/g, ' ')}</span>{device.model && <span className='text-muted-foreground'> · {device.model}</span>}</TableCell><TableCell dir='ltr' className='text-start text-xs'>{device.managementProtocol}</TableCell><TableCell><StatusBadge status={device.status} /></TableCell><TableCell className='whitespace-nowrap text-xs text-muted-foreground'>{formatDate(device.lastSeenAt)}</TableCell></TableRow>)}
           {query.isLoading && <TableRow><TableCell colSpan={5} className='h-24 text-center text-muted-foreground'>جارٍ تحميل الأجهزة...</TableCell></TableRow>}
           {query.error && <TableRow><TableCell colSpan={5} className='h-24 text-center text-destructive'>{errorMessage(query.error)}</TableCell></TableRow>}
