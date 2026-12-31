@@ -71,7 +71,7 @@ export function Dashboard() {
                   {deviceRows.slice(0, 6).map((device) => <TableRow key={device.id}>
                     <TableCell className='min-w-32 font-medium'>{device.name}</TableCell>
                     <TableCell>{siteRows.find((site) => site.id === device.siteId)?.name ?? '—'}</TableCell>
-                    <TableCell className='capitalize'>{device.vendor.replaceAll('_', ' ')}</TableCell>
+                    <TableCell className='capitalize'>{device.vendor.replace(/_/g, ' ')}</TableCell>
                     <TableCell><StatusBadge status={device.status} /></TableCell>
                     <TableCell className='whitespace-nowrap text-xs text-muted-foreground'>{formatDate(device.lastSeenAt)}</TableCell>
                   </TableRow>)}
