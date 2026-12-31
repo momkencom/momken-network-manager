@@ -34,7 +34,7 @@ export function PageShell({
           </div>
         </div>
         <div className='ms-auto flex items-center gap-1 sm:gap-2'>
-          <Search placeholder='ابحث أو انتقل إلى قسم...' />
+          <Search className='w-9 flex-none justify-center px-0 sm:w-40 sm:justify-start sm:px-3 [&>span]:hidden sm:[&>span]:inline' placeholder='ابحث أو انتقل إلى قسم...' />
           <ThemeSwitch />
           <ConfigDrawer />
         </div>
