@@ -41,7 +41,7 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
             'after:absolute after:inset-0 after:-z-10 after:bg-background/20 after:backdrop-blur-lg'
         )}
       >
-        <SidebarTrigger aria-label='فتح أو إغلاق القائمة الجانبية' variant='outline' className='max-md:scale-110' />
+        <SidebarTrigger aria-label='فتح أو إغلاق القائمة الجانبية' variant='outline' className='size-10 shrink-0 md:size-9' />
         <Separator orientation='vertical' className='h-6' />
         {children}
       </div>
