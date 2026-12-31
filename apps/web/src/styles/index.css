@@ -11,10 +11,17 @@
     scrollbar-color: var(--border) transparent;
   }
   html {
-    @apply overflow-x-hidden;
+    @apply min-h-full overflow-x-hidden;
+    scroll-padding-top: 4rem;
+  }
+  #root {
+    min-height: 100svh;
   }
   body {
     @apply min-h-svh w-full bg-background text-foreground has-[div[data-variant='inset']]:bg-sidebar;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   /* Override Radix scroll locking for sticky headers */
