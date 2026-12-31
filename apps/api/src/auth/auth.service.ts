@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { InjectDataSource } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
@@ -31,6 +31,40 @@ export class AuthService {
         action: "user.customer_account_created", ipAddress
       });
       return { id: user.id, email: user.email, role: user.role, status: user.status, createdAt: user.createdAt };
+    });
+  }
+
+  async listCustomerUsers() {
+    const users = await this.dataSource.getRepository(User)
+      .createQueryBuilder("user")
+      .where("user.role <> :globalAdmin", { globalAdmin: "global_admin" })
+      .orderBy("user.createdAt", "DESC")
+      .getMany();
+    return users.map(user => ({
+      id: user.id, email: user.email, role: user.role,
+      status: user.status, createdAt: user.createdAt
+    }));
+  }
+
+  async updateCustomerUserStatus(
+    userId: string,
+    status: "active" | "disabled",
+    actor: AuthenticatedUser,
+    ipAddress: string | null
+  ) {
+    if (actor.userId === userId) throw new BadRequestException("You cannot change your own account status");
+    return this.dataSource.transaction(async manager => {
+      const users = manager.getRepository(User);
+      const user = await users.findOneBy({ id: userId });
+      if (!user || user.role === "global_admin") throw new NotFoundException("Customer account not found");
+      user.status = status;
+      await users.save(user);
+      await manager.getRepository(AuditEvent).save({
+        id: randomUUID(), tenantId: null, userId: user.id, actorUserId: actor.userId,
+        action: status === "disabled" ? "user.customer_account_disabled" : "user.customer_account_enabled",
+        ipAddress
+      });
+      return { id: user.id, email: user.email, role: user.role, status: user.status };
     });
   }
 
