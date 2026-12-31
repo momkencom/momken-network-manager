@@ -56,7 +56,16 @@ export function ConnectorsPage() {
       </div>
       <Card>
         <CardHeader className='gap-3 sm:flex-row sm:items-center sm:justify-between'><div><CardTitle>قائمة الموصلات</CardTitle><CardDescription>رموز التسجيل لا تُعرض بعد لحظة الإنشاء الأولى.</CardDescription></div><div className='relative w-full sm:max-w-xs'><Search className='absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' /><Input aria-label='البحث في الموصلات' placeholder='ابحث بالاسم أو النوع...' className='ps-9' value={search} onChange={(e) => setSearch(e.target.value)} /></div></CardHeader>
-        <CardContent><div className='overflow-x-auto'><Table><TableHeader><TableRow><TableHead>الموصل</TableHead><TableHead>النوع</TableHead><TableHead>الموقع</TableHead><TableHead>الحالة</TableHead>{isAdmin && <TableHead className='text-end'>الإجراء</TableHead>}</TableRow></TableHeader><TableBody>
+        <CardContent>
+          <div className='grid gap-2 md:hidden'>
+            {rows.map((item) => <div key={item.id} className='rounded-lg border p-3'>
+              <div className='flex items-start justify-between gap-3'><div className='min-w-0'><p className='truncate font-semibold'>{item.name}</p><p className='mt-1 text-xs text-muted-foreground'>{sites.data?.find((site) => site.id === item.siteId)?.name ?? '—'}</p></div><StatusBadge status={item.status} /></div>
+              <div className='mt-3 flex items-center justify-between gap-2'><span dir='ltr' className='text-xs text-muted-foreground'>{item.kind === 'linux_go' ? 'Linux / Go' : 'MikroTik RouterOS'}</span>{isAdmin && item.status !== 'revoked' && <Button size='sm' variant='outline' onClick={() => setRevokeTarget(item)}><ShieldOff className='me-2 size-4' /> إلغاء</Button>}</div>
+            </div>)}
+            {query.isLoading && <p className='py-6 text-center text-sm text-muted-foreground'>جارٍ تحميل الموصلات...</p>}
+            {!query.isLoading && rows.length === 0 && <p className='py-6 text-center text-sm text-muted-foreground'>{search ? 'لا توجد نتائج مطابقة.' : 'لا توجد موصلات مسجلة.'}</p>}
+          </div>
+          <div className='hidden overflow-x-auto md:block'><Table><TableHeader><TableRow><TableHead>الموصل</TableHead><TableHead>النوع</TableHead><TableHead>الموقع</TableHead><TableHead>الحالة</TableHead>{isAdmin && <TableHead className='text-end'>الإجراء</TableHead>}</TableRow></TableHeader><TableBody>
           {rows.map((item) => <TableRow key={item.id}><TableCell><div className='flex items-center gap-2'><span className='flex size-8 items-center justify-center rounded-lg bg-muted'><RadioTower className='size-4' /></span><span className='font-medium'>{item.name}</span></div></TableCell><TableCell dir='ltr' className='text-start'>{item.kind === 'linux_go' ? 'Linux / Go' : 'MikroTik RouterOS'}</TableCell><TableCell>{sites.data?.find((site) => site.id === item.siteId)?.name ?? '—'}</TableCell><TableCell><StatusBadge status={item.status} /></TableCell>{isAdmin && <TableCell className='text-end'>{item.status !== 'revoked' && <Button size='sm' variant='outline' onClick={() => setRevokeTarget(item)}><ShieldOff className='me-2 size-4' /> إلغاء</Button>}</TableCell>}</TableRow>)}
           {query.isLoading && <TableRow><TableCell colSpan={isAdmin ? 5 : 4} className='h-24 text-center text-muted-foreground'>جارٍ تحميل الموصلات...</TableCell></TableRow>}
           {query.error && <TableRow><TableCell colSpan={isAdmin ? 5 : 4} className='h-24 text-center text-destructive'>{errorMessage(query.error)}</TableCell></TableRow>}
