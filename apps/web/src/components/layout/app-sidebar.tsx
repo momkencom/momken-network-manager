@@ -5,16 +5,22 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } fr
 import { sidebarData } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 import { NavUser } from './nav-user'
-import { TeamSwitcher } from './team-switcher'
 
 export function AppSidebar() {
   const { collapsible, variant } = useLayout()
-  const { user, tenant } = useAuthStore((state) => state.auth)
-  const teams = [{ name: tenant?.name ?? 'Momken Network Manager', logo: Network, plan: 'WISP Network Workspace' }]
+  const user = useAuthStore((state) => state.auth.user)
   const displayName = user?.email?.split('@')[0] ?? 'مستخدم'
+
   return (
     <Sidebar collapsible={collapsible} variant={variant} side='right'>
-      <SidebarHeader><TeamSwitcher teams={teams} /></SidebarHeader>
+      <SidebarHeader>
+        <div className='flex h-10 items-center gap-2 px-2 text-sm font-semibold'>
+          <span className='flex size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground'>
+            <Network className='size-4' />
+          </span>
+          <span className='truncate'>Momken Network Manager</span>
+        </div>
+      </SidebarHeader>
       <SidebarContent>{sidebarData.navGroups.map((group) => <NavGroup key={group.title} {...group} />)}</SidebarContent>
       <SidebarFooter><NavUser user={{ name: displayName, email: user?.email ?? '', avatar: '' }} /></SidebarFooter>
       <SidebarRail />
