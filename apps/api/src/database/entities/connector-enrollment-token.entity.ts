@@ -5,7 +5,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from "typeorm"
 @Index("ix_connector_enrollment_tokens_user", ["userId"])
 export class ConnectorEnrollmentToken {
   @PrimaryColumn({ type: "varchar", length: 36 }) id!: string;
-  @Column({ name: "tenant_id", type: "varchar", length: 36 }) tenantId!: string;
+  @Column({ name: "tenant_id", type: "varchar", length: 36, nullable: true }) tenantId!: string | null;
   @Column({ name: "user_id", type: "varchar", length: 36, nullable: true }) userId!: string | null;
   @Column({ name: "connector_id", type: "varchar", length: 36 }) connectorId!: string;
   @Column({ name: "token_hash", type: "varchar", length: 64, unique: true }) tokenHash!: string;
