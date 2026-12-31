@@ -11,7 +11,7 @@ export type DeviceStatus = "unknown" | "online" | "offline" | "degraded";
 @Index("ix_network_devices_user_status", ["userId", "status"])
 export class NetworkDevice {
  @PrimaryColumn({type:"varchar",length:36}) id!:string;
- @Column({name:"tenant_id",type:"varchar",length:36}) tenantId!:string;
+ @Column({name:"tenant_id",type:"varchar",length:36,nullable:true}) tenantId!:string|null;
  @Column({name:"user_id",type:"varchar",length:36,nullable:true}) userId!:string|null;
  @Column({name:"site_id",type:"varchar",length:36}) siteId!:string;
  @Column({name:"connector_id",type:"varchar",length:36,nullable:true}) connectorId!:string|null;
