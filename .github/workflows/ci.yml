@@ -69,7 +69,7 @@ jobs:
           for attempt in $(seq 1 30); do
             status="$(docker inspect --format '{{.State.Health.Status}}' mnm-web-smoke 2>/dev/null || true)"
             if [ "$status" = "healthy" ]; then
-              docker exec mnm-web-smoke wget -qO- http://127.0.0.1/ >/dev/null
+              docker exec mnm-web-smoke wget -qO- http://127.0.0.1:3000/ >/dev/null
               exit 0
             fi
             if [ "$status" = "unhealthy" ]; then docker logs mnm-web-smoke; exit 1; fi
