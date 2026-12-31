@@ -189,11 +189,12 @@ jobs:
               1,
           )
           source = source.replace("        orientation='horizontal'\n", "", 1)
-          source = source.replace(
-              "      </ScrollArea>",
-              "        <ScrollBar orientation='horizontal' />\n      </ScrollArea>",
-              1,
-          )
+          if "<ScrollBar orientation='horizontal' />" not in source:
+              source = source.replace(
+                  "      </ScrollArea>",
+                  "        <ScrollBar orientation='horizontal' />\n      </ScrollArea>",
+                  1,
+              )
           source = source.replace(
               "'flex space-x-2 py-1 lg:flex-col lg:space-y-1 lg:space-x-0'",
               "'flex gap-2 py-1 lg:flex-col lg:gap-1'",
