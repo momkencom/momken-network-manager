@@ -7,7 +7,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from "typeorm"
 export class TelemetrySample {
   @PrimaryColumn({ type: "varchar", length: 36 }) id!: string;
   @Column({ name: "tenant_id", type: "varchar", length: 36, nullable: true }) tenantId!: string | null;
-  @Column({ name: "user_id", type: "varchar", length: 36, nullable: true }) userId!: string | null;
+  @Column({ name: "user_id", type: "varchar", length: 36 }) userId!: string;
   @Column({ name: "connector_id", type: "varchar", length: 36 }) connectorId!: string;
   @Column({ name: "device_id", type: "varchar", length: 36 }) deviceId!: string;
   @Column({ type: "varchar", length: 36 }) sequence!: string;
