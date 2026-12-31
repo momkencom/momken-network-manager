@@ -9,5 +9,5 @@ export class User {
   @Column({ name: "password_hash", type: "varchar", length: 255 }) passwordHash!: string;
   @Column({ type: "varchar", length: 20, default: "viewer" }) role!: UserRole;
   @Column({ type: "varchar", length: 20, default: "active" }) status!: "active" | "disabled";
-  @CreateDateColumn({ name: "created_at", type: "timestamp" }) createdAt!: Date;
+  @CreateDateColumn({ name: "created_at" }) createdAt!: Date;
 }
