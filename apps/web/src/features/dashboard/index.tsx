@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, ArrowLeft, Cable, MapPin, Plus, RadioTower, RefreshCw, Router, ShieldCheck, Signal } from 'lucide-react'
+import { Activity, ArrowLeft, Cable, MapPin, Plus, RadioTower, RefreshCw, Router, ShieldCheck, Signal, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,11 +10,27 @@ import { PageShell } from '@/features/network/components/page-shell'
 import { StatusBadge } from '@/features/network/components/status-badge'
 import { apiRequest, errorMessage, type Connector, type Device, type Site } from '@/features/network/api'
 import { formatDate } from '@/features/network/status'
+import { useAuthStore } from '@/stores/auth-store'
 
 export function Dashboard() {
-  const sites = useQuery({ queryKey: ['sites'], queryFn: () => apiRequest<Site[]>('/sites') })
-  const connectors = useQuery({ queryKey: ['connectors'], queryFn: () => apiRequest<Connector[]>('/edge/connectors') })
-  const devices = useQuery({ queryKey: ['devices'], queryFn: () => apiRequest<Device[]>('/devices') })
+  const role = useAuthStore((state) => state.auth.user?.role)
+  const isGlobalAdmin = role === 'global_admin'
+  const sites = useQuery({ queryKey: ['sites'], queryFn: () => apiRequest<Site[]>('/sites'), enabled: !isGlobalAdmin })
+  const connectors = useQuery({ queryKey: ['connectors'], queryFn: () => apiRequest<Connector[]>('/edge/connectors'), enabled: !isGlobalAdmin })
+  const devices = useQuery({ queryKey: ['devices'], queryFn: () => apiRequest<Device[]>('/devices'), enabled: !isGlobalAdmin })
+  const accounts = useQuery({ queryKey: ['admin', 'customer-accounts'], queryFn: () => apiRequest<Array<{ id: string; status: string }>>('/auth/users'), enabled: isGlobalAdmin })
+  if (isGlobalAdmin) {
+    const accountRows = accounts.data ?? []
+    return (
+      <PageShell title='إدارة المنصة' description='متابعة حسابات العملاء وحالة الوصول إلى منصة إدارة الشبكات.' actions={<Button asChild><Link to='/users'><Users className='me-2 size-4' /> إدارة حسابات العملاء</Link></Button>}>
+        {accounts.error && <div role='alert' className='rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive'>{errorMessage(accounts.error)}</div>}
+        <section className='grid gap-3 sm:grid-cols-3'>
+          {[{label:'إجمالي حسابات العملاء',value:accountRows.length},{label:'حسابات نشطة',value:accountRows.filter((account) => account.status === 'active').length},{label:'حسابات معطّلة',value:accountRows.filter((account) => account.status !== 'active').length}].map((item) => <Card key={item.label}><CardContent className='p-5'><p className='text-sm text-muted-foreground'>{item.label}</p>{accounts.isLoading ? <Skeleton className='mt-3 h-9 w-16' /> : <p className='mt-2 text-3xl font-bold tabular-nums'>{item.value}</p>}</CardContent></Card>)}
+        </section>
+        <Card><CardHeader><CardTitle className='flex items-center gap-2'><ShieldCheck className='size-5' /> نطاق صلاحيات مسؤول المنصة</CardTitle><CardDescription>مسؤول المنصة يدير حسابات العملاء وإعدادات المنصة، ولا يمتلك موارد الشبكة التابعة للعملاء.</CardDescription></CardHeader><CardContent><Button variant='outline' asChild><Link to='/users'>فتح إدارة الحسابات <ArrowLeft className='ms-2 size-4' /></Link></Button></CardContent></Card>
+      </PageShell>
+    )
+  }
   const siteRows = sites.data ?? []
   const connectorRows = connectors.data ?? []
   const deviceRows = devices.data ?? []
