@@ -6,5 +6,5 @@ import { DevicesService } from "./devices.service";
 export class DevicesController {
  constructor(private readonly devices:DevicesService){}
  @Get() list(@CurrentUser() user:AuthenticatedUser,@Query("siteId") siteId?:string){return this.devices.list(user,siteId);}
- @Post() @Roles("admin","operator") create(@CurrentUser() user:AuthenticatedUser,@Body() input:CreateDeviceDto){return this.devices.create(user,input);}
+ @Post() @Roles("client_admin","operator") create(@CurrentUser() user:AuthenticatedUser,@Body() input:CreateDeviceDto){return this.devices.create(user,input);}
 }
