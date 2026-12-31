@@ -2,11 +2,12 @@ import { ConflictException, NotFoundException, UnauthorizedException } from "@ne
 import { createHash } from "node:crypto";
 import { EdgeService } from "./edge.service";
 
-describe("EdgeService enrollment lifecycle", () => {
-  const tenantId = "tenant-1";
+describe("EdgeService user-owned enrollment lifecycle", () => {
+  const userId = "user-1";
   const connectorId = "connector-1";
   const rawToken = "a".repeat(48);
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const user = { userId, email: "a@example.com", role: "client_admin" as const };
   let service: EdgeService;
   let sites: any;
   let connectors: any;
@@ -23,46 +24,61 @@ describe("EdgeService enrollment lifecycle", () => {
     service = new EdgeService(dataSource, sites, connectors, tokens, audit);
   });
 
-  it("creates a tenant-scoped site and audits it", async () => {
+  it("creates a site owned by the authenticated user", async () => {
     sites.findOneBy.mockResolvedValue(null);
-    const site = await service.createSite(
-      { tenantId, userId: "user-1", email: "a@example.com", role: "admin" },
-      { name: "Branch A", slug: "BRANCH-A" }
-    );
+    const site = await service.createSite(user, { name: "Branch A", slug: "BRANCH-A" });
     expect(site.slug).toBe("branch-a");
-    expect(site.tenantId).toBe(tenantId);
-    expect(audit.save).toHaveBeenCalledWith(expect.objectContaining({ action: "site.created" }));
+    expect(site.userId).toBe(userId);
+    expect(site.tenantId).toBeNull();
+    expect(sites.findOneBy).toHaveBeenCalledWith({ userId, slug: "branch-a" });
+    expect(audit.save).toHaveBeenCalledWith(expect.objectContaining({
+      action: "site.created", userId, tenantId: null
+    }));
   });
 
-  it("does not allow a connector to reference another tenant's site", async () => {
+  it("does not allow a connector to reference another user's site", async () => {
     sites.findOneBy.mockResolvedValue(null);
-    await expect(service.createConnector(
-      { tenantId, userId: "user-1", email: "a@example.com", role: "admin" },
-      { name: "Edge A", siteId: "foreign-site", kind: "linux_go" }
-    )).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.createConnector(user, {
+      name: "Edge A", siteId: "foreign-site", kind: "linux_go"
+    })).rejects.toBeInstanceOf(NotFoundException);
+    expect(sites.findOneBy).toHaveBeenCalledWith({ id: "foreign-site", userId, status: "active" });
   });
 
   it("rejects invalid and expired bootstrap tokens", async () => {
     tokens.findOneBy.mockResolvedValue(null);
     await expect(service.enroll({ bootstrapToken: rawToken })).rejects.toBeInstanceOf(UnauthorizedException);
-    tokens.findOneBy.mockResolvedValue({ id: "token-1", tokenHash, connectorId, tenantId, consumedAt: null, expiresAt: new Date(0) });
+    tokens.findOneBy.mockResolvedValue({
+      id: "token-1", tokenHash, connectorId, userId, consumedAt: null, expiresAt: new Date(0)
+    });
     await expect(service.enroll({ bootstrapToken: rawToken })).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it("rejects already consumed tokens", async () => {
-    tokens.findOneBy.mockResolvedValue({ id: "token-1", tokenHash, connectorId, tenantId, consumedAt: new Date(), expiresAt: new Date(Date.now() + 60000) });
+    tokens.findOneBy.mockResolvedValue({
+      id: "token-1", tokenHash, connectorId, userId, consumedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60000)
+    });
     await expect(service.enroll({ bootstrapToken: rawToken })).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it("atomically consumes a valid token and deliberately stops before trusting MQTT", async () => {
-    tokens.findOneBy.mockResolvedValue({ id: "token-1", tokenHash, connectorId, tenantId, consumedAt: null, expiresAt: new Date(Date.now() + 60000) });
-    const connector = { id: connectorId, tenantId, status: "pending_enrollment", agentVersion: null, enrolledAt: null };
+  it("atomically consumes a valid token and derives connector ownership from the token record", async () => {
+    tokens.findOneBy.mockResolvedValue({
+      id: "token-1", tokenHash, connectorId, userId, consumedAt: null,
+      expiresAt: new Date(Date.now() + 60000)
+    });
+    const connector = {
+      id: connectorId, userId, tenantId: null, status: "pending_enrollment",
+      agentVersion: null, enrolledAt: null
+    };
     dataSource.transaction.mockImplementation(async (callback: any) => callback({
       createQueryBuilder: () => ({
         update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 1 }) }) }) })
       }),
       getRepository: (entity: any) => entity.name === "EdgeConnector"
-        ? { findOneBy: async () => connector, save: async (value: any) => value }
+        ? { findOneBy: async (where: any) => {
+            expect(where).toEqual({ id: connectorId, userId });
+            return connector;
+          }, save: async (value: any) => value }
         : { create: (value: any) => value, save: async (value: any) => value }
     }));
     const result = await service.enroll({ bootstrapToken: rawToken, agentVersion: "1.2.3" });
@@ -73,7 +89,10 @@ describe("EdgeService enrollment lifecycle", () => {
   });
 
   it("rejects a concurrent replay when the atomic token claim affects no row", async () => {
-    tokens.findOneBy.mockResolvedValue({ id: "token-1", tokenHash, connectorId, tenantId, consumedAt: null, expiresAt: new Date(Date.now() + 60000) });
+    tokens.findOneBy.mockResolvedValue({
+      id: "token-1", tokenHash, connectorId, userId, consumedAt: null,
+      expiresAt: new Date(Date.now() + 60000)
+    });
     dataSource.transaction.mockImplementation(async (callback: any) => callback({
       createQueryBuilder: () => ({
         update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 0 }) }) }) })
