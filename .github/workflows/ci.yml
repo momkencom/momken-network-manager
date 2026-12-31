@@ -41,41 +41,6 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
-      - name: Refresh shadcn components and prepare RTL artifact for this branch
-        if: github.event_name == 'pull_request' && github.head_ref == 'chore/shadcn-rtl-refresh'
-        run: |
-          pnpm dlx shadcn@latest add --overwrite --yes --cwd apps/web alert-dialog alert avatar badge button calendar card checkbox collapsible command dialog direction dropdown-menu form input-otp input label popover radio-group scroll-area select separator sheet sidebar skeleton sonner switch table tabs textarea tooltip
-          pnpm dlx shadcn@latest migrate rtl --cwd apps/web --yes
-          python - <<'PY'
-          from pathlib import Path
-          path = Path("apps/web/src/features/settings/components/sidebar-nav.tsx")
-          source = path.read_text()
-          source = source.replace(
-              "import { ScrollArea } from '@/components/ui/scroll-area'",
-              "import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'",
-          )
-          source = source.replace("        orientation='horizontal'\\n", "")
-          source = source.replace(
-              "      </ScrollArea>",
-              "        <ScrollBar orientation='horizontal' />\\n      </ScrollArea>",
-          )
-          path.write_text(source)
-          PY
-          pnpm install --no-frozen-lockfile
-          mkdir -p /tmp/shadcn-refresh
-          git status --porcelain -- apps/web | while read -r status path; do
-            mkdir -p "/tmp/shadcn-refresh/$(dirname "$path")"
-            cp "$path" "/tmp/shadcn-refresh/$path"
-          done
-          tar -czf /tmp/shadcn-refresh.tar.gz -C /tmp/shadcn-refresh .
-      - name: Upload refreshed shadcn files
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'chore/shadcn-rtl-refresh'
-        uses: actions/upload-artifact@v4
-        with:
-          name: shadcn-rtl-refresh
-          path: /tmp/shadcn-refresh.tar.gz
-          if-no-files-found: error
-          retention-days: 2
       - name: Apply PostgreSQL schema migrations
         run: pnpm --filter @mnm/api migration:run
         timeout-minutes: 3
