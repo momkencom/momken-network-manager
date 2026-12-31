@@ -15,7 +15,7 @@ import { formatDate } from './status'
 
 export function DevicesPage() {
   const role = useAuthStore((state) => state.auth.user?.role)
-  const canManage = role === 'admin' || role === 'operator'
+  const canManage = role === 'client_admin' || role === 'operator'
   const client = useQueryClient(); const [name, setName] = useState(''); const [siteId, setSiteId] = useState(''); const [vendor, setVendor] = useState('mikrotik'); const [model, setModel] = useState(''); const [protocol, setProtocol] = useState('manual'); const [address, setAddress] = useState('')
   const sites = useQuery({ queryKey: ['sites'], queryFn: () => apiRequest<Site[]>('/sites') })
   const query = useQuery({ queryKey: ['devices'], queryFn: () => apiRequest<Device[]>('/devices') })
