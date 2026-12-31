@@ -94,10 +94,24 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
       const optionalTenantColumn = tenantColumn.clone();
       optionalTenantColumn.isNullable = true;
       await queryRunner.changeColumn(table, tenantColumn, optionalTenantColumn);
+      await queryRunner.createForeignKey(table, new (await import("typeorm")).TableForeignKey({
+        name: `fk_${table}_user`,
+        columnNames: ["user_id"],
+        referencedTableName: "users",
+        referencedColumnNames: ["id"],
+        onDelete: "RESTRICT"
+      }));
       await queryRunner.createIndex(table, new TableIndex({
         name: `ix_${table}_user_id`,
         columnNames: ["user_id"]
       }));
+      if (table === "sites") {
+        await queryRunner.createIndex(table, new TableIndex({
+          name: "uq_sites_user_slug",
+          columnNames: ["user_id", "slug"],
+          isUnique: true
+        }));
+      }
     }
   }
 
@@ -125,7 +139,10 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
         requiredTenantColumn.isNullable = false;
         await queryRunner.changeColumn(table, tenantColumn, requiredTenantColumn);
       }
+      if (table === "sites") await queryRunner.dropIndex(table, "uq_sites_user_slug");
       await queryRunner.dropIndex(table, `ix_${table}_user_id`);
+      const foreignKey = (await queryRunner.getTable(table))?.foreignKeys.find(key => key.name === `fk_${table}_user`);
+      if (foreignKey) await queryRunner.dropForeignKey(table, foreignKey);
       await queryRunner.dropColumn(table, "user_id");
     }
     await queryRunner.dropColumn("users", "role");
