@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner, TableColumn, TableIndex } from "typeorm";
+import { MigrationInterface, QueryRunner, TableColumn, TableForeignKey, TableIndex } from "typeorm";
 
 /**
  * Introduces direct account ownership while retaining legacy tenant_id columns
@@ -94,7 +94,7 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
       const optionalTenantColumn = tenantColumn.clone();
       optionalTenantColumn.isNullable = true;
       await queryRunner.changeColumn(table, tenantColumn, optionalTenantColumn);
-      await queryRunner.createForeignKey(table, new (await import("typeorm")).TableForeignKey({
+      await queryRunner.createForeignKey(table, new TableForeignKey({
         name: `fk_${table}_user`,
         columnNames: ["user_id"],
         referencedTableName: "users",
