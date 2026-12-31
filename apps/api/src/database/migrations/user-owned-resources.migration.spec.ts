@@ -56,6 +56,30 @@ describe("AddUserOwnedResources migration", () => {
     }
   });
 
+  it("aborts when a customer user has no legacy tenant membership", async () => {
+    await db.query("DELETE FROM memberships");
+    const runner = db.createQueryRunner();
+    try {
+      await expect(new AddUserOwnedResources1798761600000().up(runner))
+        .rejects.toThrow(/user-a:0/);
+      expect((await db.query("PRAGMA table_info(users)")).some((c: { name: string }) => c.name === "role")).toBe(false);
+    } finally {
+      await runner.release();
+    }
+  });
+
+  it("aborts when a legacy tenant has no owning user", async () => {
+    await db.query("INSERT INTO tenants VALUES ('tenant-orphan')");
+    const runner = db.createQueryRunner();
+    try {
+      await expect(new AddUserOwnedResources1798761600000().up(runner))
+        .rejects.toThrow(/tenant-orphan:0/);
+      expect((await db.query("PRAGMA table_info(sites)")).some((c: { name: string }) => c.name === "user_id")).toBe(false);
+    } finally {
+      await runner.release();
+    }
+  });
+
   it("aborts when a user is attached to multiple tenants", async () => {
     await db.query("INSERT INTO tenants VALUES ('tenant-b')");
     await db.query("INSERT INTO memberships VALUES ('membership-b','tenant-b','user-a','viewer')");
