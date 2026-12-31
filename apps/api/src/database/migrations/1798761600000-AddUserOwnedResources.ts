@@ -86,11 +86,13 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
       }
       const tableSchema = await queryRunner.getTable(table);
       const userColumn = tableSchema?.findColumnByName("user_id");
-      const tenantColumn = tableSchema?.findColumnByName("tenant_id");
-      if (!userColumn || !tenantColumn) throw new Error(`Ownership columns missing on ${table}`);
+      if (!userColumn) throw new Error(`Ownership user_id column missing on ${table}`);
       const requiredUserColumn = userColumn.clone();
       requiredUserColumn.isNullable = false;
       await queryRunner.changeColumn(table, userColumn, requiredUserColumn);
+      const refreshedTable = await queryRunner.getTable(table);
+      const tenantColumn = refreshedTable?.findColumnByName("tenant_id");
+      if (!tenantColumn) throw new Error(`Legacy tenant_id column missing on ${table}`);
       const optionalTenantColumn = tenantColumn.clone();
       optionalTenantColumn.isNullable = true;
       await queryRunner.changeColumn(table, tenantColumn, optionalTenantColumn);
