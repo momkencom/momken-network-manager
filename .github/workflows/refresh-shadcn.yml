@@ -94,7 +94,7 @@ jobs:
               )
           start = source.index("function DropdownMenu(")
           return_at = source.index("  return <DropdownMenuPrimitive.Root", start)
-          source = source[:return_at] + "  const dir = useDirection()\\n" + source[return_at:]
+          source = source[:return_at] + "  const dir = useDirection()" + chr(10) + source[return_at:]
           source = source.replace(
               '<DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />',
               '<DropdownMenuPrimitive.Root data-slot="dropdown-menu" dir={dir} {...props} />',
