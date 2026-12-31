@@ -33,6 +33,23 @@ jobs:
           collapsible command dialog direction dropdown-menu form input-otp
           input label popover radio-group scroll-area select separator sheet
           sidebar skeleton sonner switch table tabs textarea tooltip
+      - name: Keep settings navigation compatible with the current ScrollArea API
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("apps/web/src/features/settings/components/sidebar-nav.tsx")
+          source = path.read_text()
+          source = source.replace(
+              "import { ScrollArea } from '@/components/ui/scroll-area'",
+              "import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'",
+          )
+          source = source.replace("        orientation='horizontal'\\n", "")
+          source = source.replace(
+              "      </ScrollArea>",
+              "        <ScrollBar orientation='horizontal' />\\n      </ScrollArea>",
+          )
+          path.write_text(source)
+          PY
       - name: Apply official RTL migration
         run: pnpm dlx shadcn@latest migrate rtl --cwd apps/web --yes
       - name: Install updated component dependencies
