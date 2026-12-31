@@ -22,26 +22,26 @@ export class EdgeService {
 
   async createSite(user: AuthenticatedUser, input: CreateSiteDto) {
     const slug = input.slug.trim().toLowerCase();
-    const existing = await this.sites.findOneBy({ tenantId: user.tenantId, slug });
+    const existing = await this.sites.findOneBy({ userId: user.userId, slug });
     if (existing) throw new ConflictException("Site slug already exists");
     const site = this.sites.create({
-      id: randomUUID(), tenantId: user.tenantId, name: input.name.trim(), slug,
+      id: randomUUID(), tenantId: null, userId: user.userId, name: input.name.trim(), slug,
       location: input.location?.trim() || null, status: "active"
     });
     await this.sites.save(site);
-    await this.writeAudit(user.tenantId, user.userId, "site.created");
+    await this.writeAudit(user.userId, "site.created");
     return site;
   }
 
   listSites(user: AuthenticatedUser) {
-    return this.sites.find({ where: { tenantId: user.tenantId }, order: { createdAt: "DESC" } });
+    return this.sites.find({ where: { userId: user.userId }, order: { createdAt: "DESC" } });
   }
 
   async createConnector(user: AuthenticatedUser, input: CreateConnectorDto) {
-    const site = await this.sites.findOneBy({ id: input.siteId, tenantId: user.tenantId, status: "active" });
+    const site = await this.sites.findOneBy({ id: input.siteId, userId: user.userId, status: "active" });
     if (!site) throw new NotFoundException("Active site not found");
     const connector = this.connectors.create({
-      id: randomUUID(), tenantId: user.tenantId, siteId: site.id,
+      id: randomUUID(), tenantId: null, userId: user.userId, siteId: site.id,
       name: input.name.trim(), kind: input.kind, status: "pending_enrollment",
       agentVersion: null, lastHeartbeatAt: null, enrolledAt: null
     });
@@ -49,11 +49,11 @@ export class EdgeService {
     const rawToken = randomBytes(32).toString("base64url");
     const ttlSeconds = this.enrollmentTtlSeconds();
     const enrollment = this.tokens.create({
-      id: randomUUID(), tenantId: user.tenantId, connectorId: connector.id,
+      id: randomUUID(), tenantId: null, userId: user.userId, connectorId: connector.id,
       tokenHash: hashToken(rawToken), expiresAt: new Date(Date.now() + ttlSeconds * 1000), consumedAt: null
     });
     await this.tokens.save(enrollment);
-    await this.writeAudit(user.tenantId, user.userId, "connector.created");
+    await this.writeAudit(user.userId, "connector.created");
     return {
       connector: { id: connector.id, siteId: connector.siteId, name: connector.name, kind: connector.kind, status: connector.status },
       bootstrapToken: rawToken,
@@ -76,7 +76,7 @@ export class EdgeService {
         .execute();
       if (claim.affected !== 1) throw new UnauthorizedException("Enrollment token has already been used");
       const connectors = manager.getRepository(EdgeConnector);
-      const connector = await connectors.findOneBy({ id: token.connectorId, tenantId: token.tenantId });
+      const connector = await connectors.findOneBy({ id: token.connectorId, userId: token.userId });
       if (!connector || connector.status !== "pending_enrollment") {
         throw new ConflictException("Connector is not awaiting enrollment");
       }
@@ -85,7 +85,7 @@ export class EdgeService {
       connector.enrolledAt = new Date();
       await connectors.save(connector);
       await manager.getRepository(AuditEvent).save(manager.getRepository(AuditEvent).create({
-        id: randomUUID(), tenantId: token.tenantId, actorUserId: null,
+        id: randomUUID(), tenantId: null, userId: token.userId, actorUserId: null,
         action: "connector.enrollment_token_redeemed", ipAddress: null
       }));
       return connector;
@@ -100,13 +100,13 @@ export class EdgeService {
   }
 
   async revokeConnector(user: AuthenticatedUser, connectorId: string) {
-    const connector = await this.connectors.findOneBy({ id: connectorId, tenantId: user.tenantId });
+    const connector = await this.connectors.findOneBy({ id: connectorId, userId: user.userId });
     if (!connector) throw new NotFoundException("Connector not found");
     connector.status = "revoked";
     await this.connectors.save(connector);
     await this.tokens.createQueryBuilder().update().set({ consumedAt: new Date() })
       .where("connector_id = :connectorId AND consumed_at IS NULL", { connectorId }).execute();
-    await this.writeAudit(user.tenantId, user.userId, "connector.revoked");
+    await this.writeAudit(user.userId, "connector.revoked");
     return { id: connector.id, status: connector.status };
   }
 
@@ -115,9 +115,9 @@ export class EdgeService {
     return Number.isInteger(configured) && configured >= 60 && configured <= 3600 ? configured : 900;
   }
 
-  private async writeAudit(tenantId: string, actorUserId: string, action: string) {
+  private async writeAudit(userId: string, action: string) {
     await this.audit.save(this.audit.create({
-      id: randomUUID(), tenantId, actorUserId, action, ipAddress: null
+      id: randomUUID(), tenantId: null, userId, actorUserId: userId, action, ipAddress: null
     }));
   }
 }
