@@ -5,6 +5,9 @@ export class CreateCustomerUserDto {
   email!: string;
   @IsString() @MinLength(12) @MaxLength(128)
   password!: string;
+  @IsOptional()
+  @IsIn(["client_admin", "operator", "viewer"])
+  role?: "client_admin" | "operator" | "viewer";
 }
 
 export class LoginDto {
