@@ -24,7 +24,7 @@ export class AuthService {
       const users = manager.getRepository(User);
       if (await users.findOneBy({ email })) throw new ConflictException("Email is already registered");
       const user = await users.save(users.create({
-        id: randomUUID(), email, passwordHash, role: "client_admin", status: "active"
+        id: randomUUID(), email, passwordHash, role: input.role ?? "client_admin", status: "active"
       }));
       await manager.getRepository(AuditEvent).save({
         id: randomUUID(), tenantId: null, userId: user.id, actorUserId: actor.userId,
