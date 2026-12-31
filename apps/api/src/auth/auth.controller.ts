@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { AuthenticatedUser, CurrentUser, Public, Roles } from "./auth.decorators";
-import { CreateCustomerUserDto, LoginDto, UpdateCustomerUserStatusDto } from "./auth.dto";
+import { ChangePasswordDto, CreateCustomerUserDto, LoginDto, UpdateCustomerUserStatusDto } from "./auth.dto";
 import { AuthService } from "./auth.service";
 
 @Controller("auth")
@@ -18,6 +18,15 @@ export class AuthController {
   @Get("me")
   me(@CurrentUser() user: AuthenticatedUser) {
     return this.auth.me(user.userId);
+  }
+
+  @Patch("me/password")
+  changePassword(
+    @Body() input: ChangePasswordDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request
+  ) {
+    return this.auth.changePassword(user.userId, input, request.ip ?? null);
   }
 
   @Roles("global_admin")
