@@ -95,6 +95,30 @@ describe("AuthService user-owned accounts", () => {
     expect(await dataSource.getRepository(User).count()).toBe(1);
   });
 
+  it("lists customer accounts without exposing Global Admin accounts", async () => {
+    const users = dataSource.getRepository(User);
+    await users.save([
+      { id: "global-1", email: "root@example.com", passwordHash: "hash", role: "global_admin", status: "active" },
+      { id: "customer-1", email: "customer@example.com", passwordHash: "hash", role: "client_admin", status: "active" }
+    ]);
+    await expect(auth.listCustomerUsers()).resolves.toEqual([
+      expect.objectContaining({ id: "customer-1", email: "customer@example.com", role: "client_admin" })
+    ]);
+  });
+
+  it("allows Global Admin to disable a customer and records the actor", async () => {
+    await dataSource.getRepository(User).save({
+      id: "customer-1", email: "customer@example.com", passwordHash: "hash",
+      role: "client_admin", status: "active"
+    });
+    const actor = { userId: "global-1", email: "root@example.com", role: "global_admin" as const };
+    await expect(auth.updateCustomerUserStatus("customer-1", "disabled", actor, "127.0.0.1"))
+      .resolves.toMatchObject({ id: "customer-1", status: "disabled" });
+    await expect(dataSource.getRepository(AuditEvent).findOneByOrFail({
+      action: "user.customer_account_disabled"
+    })).resolves.toMatchObject({ userId: "customer-1", actorUserId: "global-1" });
+  });
+
   it("returns the authenticated user's current role from the database", async () => {
     await dataSource.getRepository(User).save({
       id: "customer-1", email: "admin@example.com",
