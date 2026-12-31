@@ -9,7 +9,7 @@ export type SiteStatus = "active" | "suspended";
 export class Site {
   @PrimaryColumn({ type: "varchar", length: 36 }) id!: string;
   @Column({ name: "tenant_id", type: "varchar", length: 36, nullable: true }) tenantId!: string | null;
-  @Column({ name: "user_id", type: "varchar", length: 36, nullable: true }) userId!: string | null;
+  @Column({ name: "user_id", type: "varchar", length: 36 }) userId!: string;
   @Column({ type: "varchar", length: 120 }) name!: string;
   @Column({ type: "varchar", length: 60 }) slug!: string;
   @Column({ type: "varchar", length: 240, nullable: true }) location!: string | null;
