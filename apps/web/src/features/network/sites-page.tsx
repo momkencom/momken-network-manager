@@ -46,7 +46,15 @@ export function SitesPage() {
         </CardHeader>
         <CardContent>
           {query.error && <div role='alert' className='mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'>{errorMessage(query.error)} <Button size='sm' variant='ghost' onClick={() => void query.refetch()}>إعادة المحاولة</Button></div>}
-          <div className='overflow-x-auto'>
+          <div className='grid gap-2 md:hidden'>
+            {rows.map((site) => <div key={site.id} className='rounded-lg border p-3'>
+              <div className='flex items-start justify-between gap-3'><div className='min-w-0'><p className='truncate font-semibold'>{site.name}</p><code dir='ltr' className='mt-1 block text-xs text-muted-foreground'>{site.slug}</code></div><StatusBadge status={site.status ?? 'active'} /></div>
+              {site.location && <p className='mt-2 text-xs text-muted-foreground'>{site.location}</p>}
+            </div>)}
+            {query.isLoading && <p className='py-6 text-center text-sm text-muted-foreground'>جارٍ تحميل المواقع...</p>}
+            {!query.isLoading && rows.length === 0 && <p className='py-6 text-center text-sm text-muted-foreground'>{search ? 'لا توجد نتائج مطابقة.' : 'لا توجد مواقع بعد.'}</p>}
+          </div>
+          <div className='hidden overflow-x-auto md:block'>
             <Table>
               <TableHeader><TableRow><TableHead>الموقع</TableHead><TableHead>المعرّف</TableHead><TableHead>الموقع الجغرافي</TableHead><TableHead>الحالة</TableHead></TableRow></TableHeader>
               <TableBody>
