@@ -4,7 +4,7 @@ import { InjectDataSource } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
 import { DataSource } from "typeorm";
 import { AuditEvent, User } from "../database/entities";
-import { CreateCustomerUserDto, LoginDto } from "./auth.dto";
+import { ChangePasswordDto, CreateCustomerUserDto, LoginDto } from "./auth.dto";
 import { AuthenticatedUser } from "./auth.decorators";
 import { normalizeEmail } from "./auth.helpers";
 import { PasswordService } from "./password.service";
@@ -66,6 +66,23 @@ export class AuthService {
       });
       return { id: user.id, email: user.email, role: user.role, status: user.status };
     });
+  }
+
+  async changePassword(userId: string, input: ChangePasswordDto, ipAddress: string | null) {
+    const users = this.dataSource.getRepository(User);
+    const user = await users.findOneBy({ id: userId, status: "active" });
+    if (!user || !(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
+      throw new UnauthorizedException("Current password is incorrect");
+    }
+    user.passwordHash = await this.passwords.hash(input.newPassword);
+    await this.dataSource.transaction(async manager => {
+      await manager.getRepository(User).save(user);
+      await manager.getRepository(AuditEvent).save({
+        id: randomUUID(), tenantId: null, userId: user.id, actorUserId: user.id,
+        action: "user.password_changed", ipAddress
+      });
+    });
+    return { updated: true };
   }
 
   async login(input: LoginDto, ipAddress: string | null) {
