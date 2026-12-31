@@ -1,4 +1,4 @@
-import { Network } from 'lucide-react'
+import { Network, Users } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useLayout } from '@/context/layout-provider'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } from '@/components/ui/sidebar'
@@ -10,6 +10,12 @@ export function AppSidebar() {
   const { collapsible, variant } = useLayout()
   const user = useAuthStore((state) => state.auth.user)
   const displayName = user?.email?.split('@')[0] ?? 'مستخدم'
+  const navGroups = user?.role === 'global_admin'
+    ? [...sidebarData.navGroups, {
+        title: 'إدارة النظام',
+        items: [{ title: 'حسابات العملاء', url: '/users', icon: Users }],
+      }]
+    : sidebarData.navGroups
 
   return (
     <Sidebar collapsible={collapsible} variant={variant} side='right'>
@@ -21,7 +27,7 @@ export function AppSidebar() {
           <span className='truncate'>Momken Network Manager</span>
         </div>
       </SidebarHeader>
-      <SidebarContent>{sidebarData.navGroups.map((group) => <NavGroup key={group.title} {...group} />)}</SidebarContent>
+      <SidebarContent>{navGroups.map((group) => <NavGroup key={group.title} {...group} />)}</SidebarContent>
       <SidebarFooter><NavUser user={{ name: displayName, email: user?.email ?? '', avatar: '' }} /></SidebarFooter>
       <SidebarRail />
     </Sidebar>
