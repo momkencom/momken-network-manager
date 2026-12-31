@@ -1,82 +1,81 @@
-# MNM identity and client-account architecture
+# MNM identity and customer-account ownership
 
-**Status:** Approved architecture; implementation pending in a dedicated migration PR  
-**Decision:** Replace tenant/membership multi-tenancy with global users and first-class client accounts.
+**Status:** Approved architecture; implementation in progress  
+**Decision:** A User account is the customer account. There is no separate Client or Tenant entity.
 
 ## 1. Domain model
 
-MNM has two first-class identity/domain concepts:
+- Each User represents one independent customer account.
+- The customer account owns its own network resources directly.
+- A user cannot belong to another user's account or access another user's resources.
+- There is no Client table, Tenant domain, Membership join model, tenant slug, tenant context, or client-switching workflow.
+- A platform global_admin is a privileged administrative user, not a customer account and does not own customer network resources.
 
-- **User** is a human login identity. Email is globally unique. Passwords remain Argon2id-hashed.
-- **Client** is a WISP/customer organization managed by MNM. A client owns its sites, edge connectors, devices, and telemetry.
+## 2. Resource ownership
 
-There is no Tenant domain concept, tenant registration, tenant slug, tenant context, or Membership join model in the target application.
+Customer-owned resources are scoped directly to the owning user:
 
-### User assignment
+| Resource | Ownership |
+| --- | --- |
+| Sites | user_id |
+| Edge Connectors | user_id |
+| Connector Enrollment Tokens | user_id (consistent with the owning connector) |
+| Network Devices | user_id |
+| Telemetry Samples | user_id, derived from the registered device/connector |
+| Audit Events | user_id as the customer account owner; actor_user_id records the actor |
 
-A user has one of these system roles:
+Ownership must be enforced in database-backed service queries and API authorization. Filtering only in the frontend is insufficient.
 
-| Role | Client assignment | Scope |
+Edge connector identity is bound to its registered connector and site. Ingestion must derive ownership from the persisted connector/device relationship and must never trust a user_id supplied in an edge payload.
+
+## 3. Roles and authorization
+
+| Role | Account ownership | Scope |
 | --- | --- | --- |
-| `global_admin` | none | Platform-wide administration |
-| `client_admin` | required | Full administration of one client |
-| `operator` | required | Operate assigned client's network resources |
-| `viewer` | required | Read-only access to assigned client's resources |
+| global_admin | none | Platform-wide administration and audited support access |
+| client_admin | the user's own account | Full management of that user's resources and account settings |
+| operator | the user's own account | Operate resources allowed by capabilities |
+| viewer | the user's own account | Read-only access to owned resources |
 
-A user is either a Global Admin or belongs directly to exactly one Client. Client switching and multi-client memberships are intentionally out of scope.
+A customer user is associated with exactly one account: their own User identity. There is no user-to-client assignment. Global Admin is explicitly distinguished by role and must not be inferred merely because a user has no resource rows.
 
-## 2. Authorization boundaries
+## 4. Authentication contract
 
-- Global Admin can create, suspend, and inspect all clients; create, disable, and assign users; and access client resources for support.
-- Client Admin can manage users belonging to the same client and manage that client's sites, connectors, and devices.
-- Operator and Viewer permissions remain capability-limited and are enforced by API guards, not merely hidden in the UI.
-- Every client-owned query is scoped by the authenticated user's `clientId`. Global Admin access to a client must use an explicit client selector/route parameter and must be audited.
-- Connector identity remains bound to a single client and site. Telemetry ingestion derives the client from the registered connector/device relationship; it must not trust a client ID supplied by an edge payload.
-
-## 3. Authentication contract
-
-- Login: `POST /api/auth/login` with `email` and `password`; no tenant slug.
-- JWT claims: `sub`, `role`, and `clientId` (null only for Global Admin).
-- Authenticated context: `GET /api/auth/me`.
-- Public self-service registration is removed. Client accounts and users are provisioned by authorized administrators.
-- Global Admin bootstrap is an explicit, one-time administrative command using externally supplied credentials/secrets. No default password, hardcoded credential, or automatic public bootstrap endpoint is allowed.
-
-## 4. Target relational model
-
-- `clients`: id, name, unique code/slug, status, timestamps.
-- `users`: id, email, password_hash, role, nullable client_id, status, timestamps.
-- `sites`, `edge_connectors`, `connector_enrollment_tokens`, `network_devices`, and `telemetry_samples`: replace `tenant_id` with `client_id` and reference `clients`.
-- `audit_events`: nullable `client_id`, nullable actor user, action, IP, timestamp. Platform-wide events may have no client.
-- Remove `tenants` and `memberships` after all data has been backfilled and all application code has moved to the new contract.
+- Login uses email and password only; no tenant slug or client selector.
+- JWT claims: sub and role. No tenantId or clientId.
+- global_admin receives platform-wide permissions from role-based guards.
+- Customer roles are scoped to the authenticated sub user ID.
+- Self-registration policy remains controlled by the product's account-provisioning policy; no tenant registration flow is required.
+- Password hashes remain Argon2id; credentials are never stored in plaintext.
 
 ## 5. Data-preserving migration
 
-The migration must preserve all existing customer data and relationships:
+The existing schema uses tenants and memberships. The migration to direct user ownership must preserve resource IDs and all non-ownership data.
 
-1. Create one Client for each existing Tenant, preserving tenant ID as the client ID and tenant name/slug/status.
-2. Add `client_id` to all client-owned tables and backfill it from the old `tenant_id`.
-3. Convert each existing membership to a direct user assignment. If a user belongs to more than one tenant, stop and report the conflicting account for explicit reconciliation; never silently choose one or merge identities.
-4. Map existing `admin`, `operator`, and `viewer` roles to `client_admin`, `operator`, and `viewer`.
-5. Preserve connector IDs, enrollment token digests/expiry/consumption, device IDs, telemetry samples, audit history, timestamps, and foreign-key relationships.
-6. Validate row counts, nullability, unique constraints, and referential integrity before dropping legacy tenant/membership structures.
-7. Implement and test both upgrade and rollback behavior on SQLite and PostgreSQL. Production rollout requires a verified backup and explicit deployment approval.
+1. Verify that each legacy Tenant maps to exactly one User and each User maps to exactly one legacy Tenant. If either side is ambiguous, abort before schema changes and report the conflicting IDs. Never choose a user or merge accounts automatically.
+2. Add a direct user_id ownership column to Sites, Edge Connectors, Connector Enrollment Tokens, Network Devices, Telemetry Samples, and Audit Events.
+3. Backfill ownership through the legacy Tenant-to-Membership-to-User relationship.
+4. Map legacy membership roles: admin to client_admin, operator to operator, and viewer to viewer.
+5. Preserve tenant IDs, user IDs, resource IDs, connector enrollment token hashes and expiry/consumption state, device IDs, telemetry records, audit history, and timestamps.
+6. Validate row counts and that every customer-owned resource has exactly one owner before application code switches to user_id.
+7. Keep legacy tenant columns/tables during the compatibility rollout. Remove them only after all services, API contracts, tests, and operational jobs have moved to direct user ownership.
+8. Global Admin accounts with no legacy membership require explicit administrative classification; the migration must not silently infer or assign a customer account.
 
-If multi-tenant user memberships exist, the migration must fail safely with a report and leave the source data intact until an administrator resolves those users.
+Both SQLite (development) and PostgreSQL (production) require migration coverage. Production migration requires a verified backup and separate deployment approval.
 
-## 6. API and UI scope
+## 6. Full-stack implementation scope
 
-The full-stack implementation includes:
-
-- Global Admin dashboard and Clients management (list, create, edit, suspend).
-- Client-scoped Users management (create, assign role, disable).
-- Login without tenant selection; no public sign-up screen.
-- Client context and role-aware navigation.
-- Client-scoped sites, connectors, devices, and telemetry pages.
-- API authorization and tenant-free DTOs, services, JWT claims, audit events, tests, and documentation.
+- Email/password login without tenant selection.
+- JWT and /auth/me response based on sub and role.
+- Global Admin account administration and audited platform support access.
+- Customer account settings and user-owned network resource management.
+- Sites, connectors, enrollment tokens, devices, telemetry, and audit APIs scoped by user_id.
+- Edge ingestion derives owner identity from database relationships.
+- Arabic RTL responsive administration UI, tests, and API documentation.
+- No separate Clients management screen or Client entity.
 
 ## 7. Delivery constraints
 
-- Implement on a feature branch and submit a pull request; do not edit `main` directly.
-- SQLite remains the development default; PostgreSQL remains the production default.
-- CI must exercise migration portability, API authorization, and frontend flows.
-- No production database migration, Coolify configuration change, or deployment is authorized by this architecture approval.
+- Implement on feature branches and submit pull requests; do not edit main directly.
+- SQLite is the development default; PostgreSQL is the production default.
+- Do not merge or deploy without explicit approval.
