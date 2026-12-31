@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { config } from "dotenv";
 import { DataSource } from "typeorm";
+import { randomUUID } from "node:crypto";
 import { databaseOptions } from "./database.options";
 import { User } from "./entities";
 import { PasswordService } from "../auth/password.service";
@@ -28,7 +29,7 @@ async function seedGlobalAdmin(): Promise<void> {
     }
     const passwordHash = await new PasswordService().hash(password);
     const admin = await users.save(users.create({
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       email,
       passwordHash,
       role: "global_admin",
