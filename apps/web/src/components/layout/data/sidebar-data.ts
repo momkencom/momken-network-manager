@@ -3,7 +3,6 @@ import type { SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
   user: { name: 'MNM User', email: '', avatar: '' },
-  teams: [],
   navGroups: [
     { title: 'مراقبة الشبكة', items: [
       { title: 'نظرة عامة', url: '/', icon: LayoutDashboard },
