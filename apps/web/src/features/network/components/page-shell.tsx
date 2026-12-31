@@ -34,12 +34,12 @@ export function PageShell({
           </div>
         </div>
         <div className='ms-auto flex items-center gap-1 sm:gap-2'>
-          <Search className='w-9 flex-none justify-center px-0 sm:w-40 sm:justify-start sm:px-3 [&>span]:hidden sm:[&>span]:inline' placeholder='ابحث أو انتقل إلى قسم...' />
+          <Search aria-label='البحث والتنقل داخل المنصة' className='w-9 flex-none justify-center px-0 sm:w-48 sm:justify-start sm:px-3 [&>span]:hidden sm:[&>span]:inline' placeholder='ابحث أو انتقل إلى قسم...' />
           <ThemeSwitch />
           <ConfigDrawer />
         </div>
       </Header>
-      <Main fluid className='mx-auto w-full max-w-[1600px] space-y-6 px-4 py-5 sm:px-6 sm:py-7 lg:px-8'>
+      <Main fluid className='mx-auto w-full max-w-[1600px] space-y-5 px-3 py-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:space-y-6 sm:px-6 sm:py-7 lg:px-8'>
         <div className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
           <div className='min-w-0'>
             <p className='mb-1 text-xs font-semibold tracking-wide text-primary'>{eyebrow}</p>
