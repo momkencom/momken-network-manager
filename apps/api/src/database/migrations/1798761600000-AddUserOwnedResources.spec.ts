@@ -32,6 +32,11 @@ describe("AddUserOwnedResources migration", () => {
         expect(await db.query(`SELECT user_id FROM "${table}"`)).toEqual([{ user_id: "user-a" }]);
       }
       expect(await db.query("SELECT tenant_id FROM sites")).toEqual([{ tenant_id: "tenant-a" }]);
+      const siteColumns = await db.query("PRAGMA table_info(sites)");
+      expect(siteColumns.find((column: { name: string }) => column.name === "user_id")?.notnull).toBe(1);
+      expect(siteColumns.find((column: { name: string }) => column.name === "tenant_id")?.notnull).toBe(0);
+      const siteForeignKeys = await db.query("PRAGMA foreign_key_list(sites)");
+      expect(siteForeignKeys.some((key: { from: string; table: string }) => key.from === "user_id" && key.table === "users")).toBe(true);
     } finally {
       await runner.release();
     }
