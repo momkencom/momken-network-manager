@@ -25,4 +25,6 @@ export class NetworkDevice {
  @Column({name:"last_seen_at",type:"timestamp",nullable:true}) lastSeenAt!:Date|null;
  @CreateDateColumn({name:"created_at",type:"timestamp"}) createdAt!:Date;
  @UpdateDateColumn({name:"updated_at",type:"timestamp"}) updatedAt!:Date;
-}
+
+
+const DATE_COLUMN_TYPE: "timestamp" | "datetime" = process.env.DB_TYPE === "postgres" || process.env.DB_TYPE === "mysql" || process.env.DB_TYPE === "mariadb" || (process.env.NODE_ENV === "production" && !process.env.DB_TYPE) ? "timestamp" : "datetime";}
