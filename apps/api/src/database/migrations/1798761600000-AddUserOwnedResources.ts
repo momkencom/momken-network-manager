@@ -84,6 +84,16 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
           missing.map(x => x.id).join(", ")
         );
       }
+      const tableSchema = await queryRunner.getTable(table);
+      const userColumn = tableSchema?.findColumnByName("user_id");
+      const tenantColumn = tableSchema?.findColumnByName("tenant_id");
+      if (!userColumn || !tenantColumn) throw new Error(`Ownership columns missing on ${table}`);
+      const requiredUserColumn = userColumn.clone();
+      requiredUserColumn.isNullable = false;
+      await queryRunner.changeColumn(table, userColumn, requiredUserColumn);
+      const optionalTenantColumn = tenantColumn.clone();
+      optionalTenantColumn.isNullable = true;
+      await queryRunner.changeColumn(table, tenantColumn, optionalTenantColumn);
       await queryRunner.createIndex(table, new TableIndex({
         name: `ix_${table}_user_id`,
         columnNames: ["user_id"]
@@ -92,11 +102,13 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
-    const nullAuditTenants: Array<{ count: number }> = await queryRunner.query(
-      "SELECT COUNT(*) AS count FROM audit_events WHERE tenant_id IS NULL"
-    );
-    if (Number(nullAuditTenants[0]?.count ?? 0) > 0) {
-      throw new Error("Cannot roll back user-owned accounts: audit events without legacy tenant ownership exist");
+    for (const table of this.ownedTables) {
+      const nullTenants: Array<{ count: number }> = await queryRunner.query(
+        `SELECT COUNT(*) AS count FROM "${table}" WHERE tenant_id IS NULL`
+      );
+      if (Number(nullTenants[0]?.count ?? 0) > 0) {
+        throw new Error(`Cannot roll back user ownership: ${table} contains rows without legacy tenant ownership`);
+      }
     }
     const auditTable = await queryRunner.getTable("audit_events");
     const auditTenantColumn = auditTable?.findColumnByName("tenant_id");
@@ -106,6 +118,13 @@ export class AddUserOwnedResources1798761600000 implements MigrationInterface {
       await queryRunner.changeColumn("audit_events", auditTenantColumn, requiredAuditTenantColumn);
     }
     for (const table of [...this.ownedTables].reverse()) {
+      const schema = await queryRunner.getTable(table);
+      const tenantColumn = schema?.findColumnByName("tenant_id");
+      if (tenantColumn) {
+        const requiredTenantColumn = tenantColumn.clone();
+        requiredTenantColumn.isNullable = false;
+        await queryRunner.changeColumn(table, tenantColumn, requiredTenantColumn);
+      }
       await queryRunner.dropIndex(table, `ix_${table}_user_id`);
       await queryRunner.dropColumn(table, "user_id");
     }
