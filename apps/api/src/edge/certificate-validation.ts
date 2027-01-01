@@ -47,7 +47,7 @@ export async function validateConnectorCsr(csr: string): Promise<string> {
 export function validateTrustRootPem(pem: string): void {
   const certificates = pemCertificates(pem);
   if (certificates.length !== 1) throw new Error("Exactly one trust root certificate is required");
-  const root = new X509Certificate(certificates[0]);
+  const root = new X509Certificate(certificates[0]!);
   if (!root.ca || root.subject !== root.issuer || !root.verify(root.publicKey)) {
     throw new Error("Configured trust root must be a self-signed CA certificate");
   }
