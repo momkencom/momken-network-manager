@@ -152,7 +152,6 @@ export class EdgeService {
     const brokerUrl = process.env.MNM_MQTT_BROKER_URL;
     if (!vaultAddress || vaultAddress.protocol !== "https:" || !vaultToken || !brokerUrl ||
         !/^[a-zA-Z0-9_-]+$/.test(mount) || !/^[a-zA-Z0-9_-]+$/.test(role)) {
-        !/^[a-zA-Z0-9_-]+$/.test(mount) || !/^[a-zA-Z0-9_-]+$/.test(role)) {
       throw new ServiceUnavailableException("Connector certificate authority is not configured");
     }
 
