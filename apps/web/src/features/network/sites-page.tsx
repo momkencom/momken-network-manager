@@ -39,7 +39,7 @@ export function SitesPage() {
 
   return (
     <PageShell title='المواقع' description='نظّم مواقع الشبكة ونقاط الخدمة واربط كل موقع بموصلاته وأجهزته.'
-      actions={<>{canManage && <Button onClick={() => setOpen(true)}><Plus className='me-2 size-4' /> إضافة موقع</Button>}<Button variant='outline' size='icon' aria-label='تحديث المواقع' onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw className={`size-4 ${query.isFetching ? 'animate-spin' : ''}`} /></Button></>}
+      actions={<>{canManage && <Button onClick={() => { setEditingId(null); setName(''); setSlug(''); setLocation(''); setOpen(true) }}><Plus className='me-2 size-4' /> إضافة موقع</Button>}<Button variant='outline' size='icon' aria-label='تحديث المواقع' onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw className={`size-4 ${query.isFetching ? 'animate-spin' : ''}`} /></Button></>}
     >
       <Card>
         <CardHeader className='gap-3 sm:flex-row sm:items-center sm:justify-between'>
@@ -62,7 +62,7 @@ export function SitesPage() {
               <TableBody>
                 {rows.map((site) => <TableRow key={site.id}><TableCell><div className='flex items-center gap-2'><span className='flex size-8 items-center justify-center rounded-lg bg-muted'><MapPin className='size-4' /></span><span className='font-medium'>{site.name}</span></div></TableCell><TableCell dir='ltr' className='text-start'>{site.slug}</TableCell><TableCell>{site.location || '—'}</TableCell><TableCell><StatusBadge status={site.status ?? 'active'} /></TableCell><TableCell>{canManage && <Button variant='ghost' size='icon' aria-label={`تعديل ${site.name}`} onClick={() => editSite(site)}><Pencil className='size-4' /></Button>}</TableCell></TableRow>)}
                 {query.isLoading && <TableRow><TableCell colSpan={5} className='h-28 text-center text-muted-foreground'>جارٍ تحميل المواقع...</TableCell></TableRow>}
-                {!query.isLoading && rows.length === 0 && <TableRow><TableCell colSpan={4} className='h-32 text-center'><div className='mx-auto grid max-w-xs justify-items-center gap-2'><MapPin className='size-7 text-muted-foreground' /><p className='font-medium'>{search ? 'لا توجد نتائج مطابقة' : 'لا توجد مواقع بعد'}</p><p className='text-xs text-muted-foreground'>{search ? 'جرّب كلمة بحث أخرى.' : 'أضف أول موقع لتبدأ تنظيم شبكة الحساب.'}</p></div></TableCell></TableRow>}
+                {!query.isLoading && rows.length === 0 && <TableRow><TableCell colSpan={5} className='h-32 text-center'><div className='mx-auto grid max-w-xs justify-items-center gap-2'><MapPin className='size-7 text-muted-foreground' /><p className='font-medium'>{search ? 'لا توجد نتائج مطابقة' : 'لا توجد مواقع بعد'}</p><p className='text-xs text-muted-foreground'>{search ? 'جرّب كلمة بحث أخرى.' : 'أضف أول موقع لتبدأ تنظيم شبكة الحساب.'}</p></div></TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
