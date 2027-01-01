@@ -25,7 +25,9 @@ export class TelemetryService {
   async ingest(topicConnectorId: string, envelope: TelemetryEnvelope): Promise<void> {
     if (topicConnectorId !== envelope.connectorId) throw new Error("MQTT topic connector identity mismatch");
     const connector = await this.connectors.findOneBy({ id: topicConnectorId, status: "active" });
-    if (!connector || !connector.userId) throw new Error("Connector is not active or has no owning user");
+    if (!connector || !connector.userId || !connector.certificateExpiresAt || connector.certificateExpiresAt.getTime() <= Date.now()) {
+      throw new Error("Connector is not active, certificate-valid, or owned by a user");
+    }
     const device = await this.devices.findOneBy({
       id: envelope.deviceId, userId: connector.userId, siteId: connector.siteId, connectorId: connector.id
     });
