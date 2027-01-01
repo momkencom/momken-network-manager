@@ -14,7 +14,7 @@ Usage:
   sudo bash install-connector.sh --api-url https://mnm.example.com/api [--version v1.2.3]
 
 The installer downloads a signed-official GitHub release archive and verifies
-its SHA-256 checksum before installing. It prompts for the one-time enrollment
+its published SHA-256 checksum before installing. It prompts for the one-time enrollment
 token without echoing it; the token is never written to disk.
 EOF
 }
@@ -32,13 +32,8 @@ if [[ "${EUID}" -ne 0 ]]; then
   echo "Run this installer with sudo/root." >&2
   exit 1
 fi
-if [[ -z "$API_URL" || "$API_URL" != https://* ]]; then
-  echo "--api-url must be an HTTPS API base URL ending in /api." >&2
-  exit 2
-fi
-API_URL="${API_URL%/}"
-if [[ "$API_URL" != */api ]]; then
-  echo "--api-url must end in /api." >&2
+if [[ ! "$API_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/api$ ]]; then
+  echo "--api-url must be https://host[:port]/api." >&2
   exit 2
 fi
 for command in curl tar sha256sum install uname python3; do
@@ -91,11 +86,51 @@ STATUS="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load
   exit 1
 }
 
-install -d -m 0750 /etc/mnm-connector
-printf 'MNM_CONNECTOR_ID=%s\nMNM_AGENT_VERSION=%s\nMNM_API_URL=%s\nMNM_ENROLLMENT_STATUS=awaiting_certificate\n' \
-  "$CONNECTOR_ID" "$VERSION" "$API_URL" > /etc/mnm-connector/connector.env
-chmod 0600 /etc/mnm-connector/connector.env
-printf 'Installed MNM Connector %s (%s).\n' "$VERSION" "$ARCH"
-printf 'Connector ID: %s\n' "$CONNECTOR_ID"
+[[ "$CONNECTOR_ID" =~ ^[a-fA-F0-9-]{36}$ ]] || { echo "API returned an invalid connector ID." >&2; exit 1; }
+if ! command -v systemctl >/dev/null 2>&1; then
+  echo "systemd is required to register the connector service." >&2
+  exit 1
+fi
+if ! id mnm-connector >/dev/null 2>&1; then
+  useradd --system --home-dir /var/lib/mnm-connector --create-home --shell /usr/sbin/nologin mnm-connector
+fi
+install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector
+install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector/certs
+install -d -o mnm-connector -g mnm-connector -m 0750 /var/lib/mnm-connector
+printf 'MNM_CONNECTOR_ID=%s\\nMQTT_CONNECTOR_ID=%s\\nMNM_AGENT_VERSION=%s\\nMNM_API_URL=%s\\nMNM_ENROLLMENT_STATUS=awaiting_certificate\\nPORT=8081\\n' \\
+  "$CONNECTOR_ID" "$CONNECTOR_ID" "$VERSION" "$API_URL" > /etc/mnm-connector/connector.env
+chown root:mnm-connector /etc/mnm-connector/connector.env
+chmod 0640 /etc/mnm-connector/connector.env
+cat > /etc/systemd/system/mnm-connector.service <<'UNIT'
+[Unit]
+Description=Momken Network Manager Connector Agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=mnm-connector
+Group=mnm-connector
+EnvironmentFile=/etc/mnm-connector/connector.env
+ExecStart=/usr/local/bin/mnm-connector
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/mnm-connector
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now mnm-connector.service
+printf 'Installed MNM Connector %s (%s).\\n' "$VERSION" "$ARCH"
+printf 'Connector ID: %s\\n' "$CONNECTOR_ID"
+echo "systemd service: active (local health endpoint only until certificates are issued)."
 echo "Enrollment accepted. The connector is awaiting CA-issued client credentials."
-echo "No MQTT connection is active yet; do not mark this connector operational."
+echo "MQTT is not connected yet; do not mark this connector operational."
