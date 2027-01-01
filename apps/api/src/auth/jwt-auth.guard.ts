@@ -4,10 +4,10 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { JwtService } from "@nestjs/jwt";
 import type { Request } from "express";
 import { Repository } from "typeorm";
-import { Membership } from "../database/entities";
+import { User } from "../database/entities";
 import { IS_PUBLIC_KEY, AuthenticatedUser } from "./auth.decorators";
 
-interface AccessTokenPayload { sub: string; tenantId: string; email: string; }
+interface AccessTokenPayload { sub: string; role: "global_admin" | "client_admin" | "operator" | "viewer"; }
 type AuthenticatedRequest = Request & { user?: AuthenticatedUser };
 
 @Injectable()
@@ -15,7 +15,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
-    @InjectRepository(Membership) private readonly memberships: Repository<Membership>
+    @InjectRepository(User) private readonly users: Repository<User>
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -23,26 +23,25 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(), context.getClass()
     ]);
     if (isPublic) return true;
+
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const authorization = request.headers.authorization;
     if (!authorization?.startsWith("Bearer ")) throw new UnauthorizedException();
+
+    let payload: AccessTokenPayload;
     try {
-      const payload = await this.jwt.verifyAsync<AccessTokenPayload>(authorization.slice(7));
-      if (!payload.sub || !payload.tenantId || !payload.email) throw new UnauthorizedException();
-      const membership = await this.memberships.findOne({
-        where: { userId: payload.sub, tenantId: payload.tenantId, isActive: true },
-        relations: { user: true, tenant: true }
-      });
-      if (!membership || membership.user.status !== "active" || membership.tenant.status !== "active") {
-        throw new UnauthorizedException();
-      }
-      request.user = {
-        userId: membership.userId, tenantId: membership.tenantId,
-        email: membership.user.email, role: membership.role
-      };
-      return true;
+      payload = await this.jwt.verifyAsync<AccessTokenPayload>(authorization.slice(7));
     } catch {
       throw new UnauthorizedException("Invalid or expired access token");
     }
+    if (!payload.sub || !["global_admin", "client_admin", "operator", "viewer"].includes(payload.role)) {
+      throw new UnauthorizedException("Invalid access token claims");
+    }
+
+    // The database is authoritative: role changes and disabled accounts take effect immediately.
+    const user = await this.users.findOneBy({ id: payload.sub, status: "active" });
+    if (!user) throw new UnauthorizedException("Account is disabled or no longer exists");
+    request.user = { userId: user.id, email: user.email, role: user.role };
+    return true;
   }
 }

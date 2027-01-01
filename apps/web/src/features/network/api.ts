@@ -2,11 +2,12 @@ import { useAuthStore } from '@/stores/auth-store'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
-export type Tenant = { id: string; name: string; slug: string }
-export type User = { id: string; email: string; role: 'admin' | 'operator' | 'viewer' }
-export type AuthResponse = { accessToken: string; tenant: Tenant; user: User }
+export type UserRole = 'global_admin' | 'client_admin' | 'operator' | 'viewer'
+export type User = { id: string; email: string; role: UserRole; status?: 'active' | 'disabled' }
+export type CustomerAccount = { id: string; email: string; role: Exclude<UserRole, 'global_admin'>; status: 'active' | 'disabled'; createdAt: string }
+export type AuthResponse = { accessToken: string; tokenType: 'Bearer'; expiresIn: number; user: User }
 export type Site = { id: string; name: string; slug: string; location?: string | null; status?: string }
-export type Connector = { id: string; siteId: string; name: string; kind: string; status: string; createdAt?: string }
+export type Connector = { id: string; siteId: string; name: string; kind: string; status: string; certificateRevocationStatus?: 'pending' | 'revoked' | null; certificateExpiresAt?: string | null; lastHeartbeatAt?: string | null; createdAt?: string }
 export type Device = { id: string; siteId: string; name: string; vendor: string; model?: string | null; managementProtocol: string; managementAddress?: string | null; status: string; lastSeenAt?: string | null }
 export type TelemetrySample = { id: string; metricName: string; metricKind: 'gauge' | 'counter'; value: number; unit: string; labelsJson: string; observedAt: string; receivedAt: string }
 

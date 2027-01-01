@@ -1,23 +1,31 @@
-import { IsEmail, IsString, Matches, MaxLength, MinLength } from "class-validator";
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 
-const tenantSlugPattern = /^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$/;
-
-export class RegisterDto {
-  @IsString() @MinLength(2) @MaxLength(120)
-  organizationName!: string;
-  @IsString() @Matches(tenantSlugPattern)
-  tenantSlug!: string;
+export class CreateCustomerUserDto {
   @IsEmail() @MaxLength(254)
   email!: string;
   @IsString() @MinLength(12) @MaxLength(128)
   password!: string;
+  @IsOptional()
+  @IsIn(["client_admin", "operator", "viewer"])
+  role?: "client_admin" | "operator" | "viewer";
 }
 
 export class LoginDto {
-  @IsString() @Matches(tenantSlugPattern)
-  tenantSlug!: string;
   @IsEmail() @MaxLength(254)
   email!: string;
   @IsString() @MinLength(1) @MaxLength(128)
   password!: string;
+}
+
+export class UpdateCustomerUserStatusDto {
+  @IsString()
+  @IsIn(["active", "disabled"])
+  status!: "active" | "disabled";
+}
+
+export class ChangePasswordDto {
+  @IsString() @MinLength(1) @MaxLength(128)
+  currentPassword!: string;
+  @IsString() @MinLength(12) @MaxLength(128)
+  newPassword!: string;
 }

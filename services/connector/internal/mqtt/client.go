@@ -26,11 +26,13 @@ type Config struct {
 	BrokerURL string
 	ConnectorID string
 	CAFile string
+	BrokerCAFile string
 	CertFile string
 	KeyFile string
 	HeartbeatInterval time.Duration
 	MinReconnectDelay time.Duration
 	MaxReconnectDelay time.Duration
+	OnState func(string)
 }
 
 func (c Config) Validate() error {
@@ -55,6 +57,7 @@ func ConfigFromEnv() (Config, error) {
 		BrokerURL: os.Getenv("MQTT_BROKER_URL"),
 		ConnectorID: os.Getenv("MQTT_CONNECTOR_ID"),
 		CAFile: os.Getenv("MQTT_CA_FILE"),
+		BrokerCAFile: os.Getenv("MQTT_SERVER_CA_FILE"),
 		CertFile: os.Getenv("MQTT_CERT_FILE"),
 		KeyFile: os.Getenv("MQTT_KEY_FILE"),
 		HeartbeatInterval: 30 * time.Second,
@@ -79,21 +82,39 @@ func topic(connectorID, suffix string) (string, error) {
 
 func tlsConfig(c Config) (*tls.Config, error) {
 	pem, err := os.ReadFile(c.CAFile)
-	if err != nil { return nil, fmt.Errorf("read broker CA: %w", err) }
+	if err != nil { return nil, fmt.Errorf("read connector issuer CA: %w", err) }
 	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(pem) { return nil, errors.New("broker CA file contains no valid certificates") }
+	if !roots.AppendCertsFromPEM(pem) { return nil, errors.New("connector issuer CA file contains no valid certificates") }
 	cert, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
 	if err != nil { return nil, fmt.Errorf("load connector certificate: %w", err) }
 	leaf, err := x509.ParseCertificate(cert.Certificate[0])
 	if err != nil { return nil, fmt.Errorf("parse connector certificate: %w", err) }
 	if err := verifyConnectorCertificate(leaf, c.ConnectorID); err != nil { return nil, err }
+	if _, err := leaf.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
+		return nil, fmt.Errorf("connector certificate is not trusted by configured CA: %w", err)
+	}
+	var brokerRoots *x509.CertPool
+	if c.BrokerCAFile != "" {
+		brokerPEM, err := os.ReadFile(c.BrokerCAFile)
+		if err != nil { return nil, fmt.Errorf("read MQTT broker CA: %w", err) }
+		brokerRoots = x509.NewCertPool()
+		if !brokerRoots.AppendCertsFromPEM(brokerPEM) { return nil, errors.New("MQTT broker CA file contains no valid certificates") }
+	}
 	cert.Leaf = leaf
 	broker, _ := url.Parse(c.BrokerURL)
-	return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: broker.Hostname(), RootCAs: roots, Certificates: []tls.Certificate{cert}}, nil
+	// nil RootCAs deliberately uses the operating system's public trust store.
+	return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: broker.Hostname(), RootCAs: brokerRoots, Certificates: []tls.Certificate{cert}}, nil
 }
 
 func verifyConnectorCertificate(cert *x509.Certificate, connectorID string) error {
 	if cert == nil { return errors.New("connector certificate is missing") }
+	now := time.Now()
+	if now.Before(cert.NotBefore) || !now.Before(cert.NotAfter) { return errors.New("connector certificate is outside its validity period") }
+	clientAuth := false
+	for _, usage := range cert.ExtKeyUsage { if usage == x509.ExtKeyUsageClientAuth { clientAuth = true } }
+	if !clientAuth { return errors.New("connector certificate is missing client authentication usage") }
+	if cert.IsCA { return errors.New("connector leaf certificate must not be a CA") }
+	if cert.KeyUsage&x509.KeyUsageDigitalSignature == 0 { return errors.New("connector certificate must allow digital signatures") }
 	if cert.Subject.CommonName != connectorID { return errors.New("connector certificate CN does not match configured connector ID") }
 	expected := "spiffe://mnm/connectors/" + connectorID
 	for _, uri := range cert.URIs { if uri.String() == expected { return nil } }
@@ -104,20 +125,24 @@ func verifyConnectorCertificate(cert *x509.Certificate, connectorID string) erro
 // only status and heartbeat publishing; remote command execution is not enabled.
 func Run(ctx context.Context, c Config) error {
 	if err := c.Validate(); err != nil { return err }
+	setState(c, "connecting")
 	tc, err := tlsConfig(c)
-	if err != nil { return err }
+	if err != nil { setState(c, "certificate_error"); return err }
 	backoff := c.MinReconnectDelay
 	for ctx.Err() == nil {
 		err = runSession(ctx, c, tc)
-		if ctx.Err() != nil { return nil }
+		if ctx.Err() != nil { setState(c, "stopped"); return nil }
+		setState(c, "disconnected")
 		if err == nil { err = errors.New("MQTT session ended") }
 		delay := jitter(backoff)
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
+			setState(c, "stopped")
 			return nil
 		case <-timer.C:
+			setState(c, "connecting")
 		}
 		if backoff < c.MaxReconnectDelay {
 			backoff *= 2
@@ -148,6 +173,7 @@ func runSession(ctx context.Context, c Config, tc *tls.Config) error {
 	if err != nil { return fmt.Errorf("read MQTT CONNACK: %w", err) }
 	if kind != 0x20 || len(body) != 2 || body[1] != 0 { return errors.New("MQTT broker rejected CONNECT") }
 
+	setState(c, "online")
 	readErrors := make(chan error, 1)
 	go func() {
 		for {
@@ -178,6 +204,8 @@ func runSession(ctx context.Context, c Config, tc *tls.Config) error {
 		}
 	}
 }
+
+func setState(c Config, status string) { if c.OnState != nil { c.OnState(status) } }
 
 func keepAliveSecondsDuration() time.Duration { return time.Duration(keepAliveSeconds) * time.Second }
 
