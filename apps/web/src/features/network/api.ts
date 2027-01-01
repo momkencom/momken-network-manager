@@ -7,7 +7,7 @@ export type User = { id: string; email: string; role: UserRole; status?: 'active
 export type CustomerAccount = { id: string; email: string; role: Exclude<UserRole, 'global_admin'>; status: 'active' | 'disabled'; createdAt: string }
 export type AuthResponse = { accessToken: string; tokenType: 'Bearer'; expiresIn: number; user: User }
 export type Site = { id: string; name: string; slug: string; location?: string | null; status?: string }
-export type Connector = { id: string; siteId: string; name: string; kind: string; status: string; certificateRevocationStatus?: 'pending' | 'revoked' | null; certificateExpiresAt?: string | null; createdAt?: string }
+export type Connector = { id: string; siteId: string; name: string; kind: string; status: string; certificateRevocationStatus?: 'pending' | 'revoked' | null; certificateExpiresAt?: string | null; lastHeartbeatAt?: string | null; createdAt?: string }
 export type Device = { id: string; siteId: string; name: string; vendor: string; model?: string | null; managementProtocol: string; managementAddress?: string | null; status: string; lastSeenAt?: string | null }
 export type TelemetrySample = { id: string; metricName: string; metricKind: 'gauge' | 'counter'; value: number; unit: string; labelsJson: string; observedAt: string; receivedAt: string }
 
