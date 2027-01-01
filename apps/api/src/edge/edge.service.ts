@@ -57,7 +57,7 @@ export class EdgeService {
   listConnectors(user: AuthenticatedUser) {
     return this.connectors.find({
       where: { userId: user.userId },
-      select: ["id", "userId", "siteId", "name", "kind", "status", "agentVersion", "lastHeartbeatAt", "enrolledAt", "createdAt"],
+      select: ["id", "userId", "siteId", "name", "kind", "status", "agentVersion", "lastHeartbeatAt", "enrolledAt", "certificateSerialNumber", "certificateIssuedAt", "certificateExpiresAt", "createdAt"],
       order: { createdAt: "DESC" }
     });
   }
