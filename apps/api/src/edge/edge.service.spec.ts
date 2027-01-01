@@ -36,6 +36,32 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     }));
   });
 
+  it("updates site details only within the authenticated account", async () => {
+    const site = { id: "site-a", userId, name: "Old", slug: "old", location: null, status: "active" };
+    sites.findOneBy.mockImplementation(async (where: any) => {
+      if (where.id === "site-a" && where.userId === userId) return site;
+      return null;
+    });
+    const updated = await service.updateSite(user, "site-a", { name: " Branch B ", slug: "BRANCH-B", location: " Sana'a " });
+    expect(updated.name).toBe("Branch B");
+    expect(updated.slug).toBe("branch-b");
+    expect(updated.location).toBe("Sana'a");
+    expect(audit.save).toHaveBeenCalledWith(expect.objectContaining({ action: "site.updated", userId }));
+  });
+
+  it("rejects edits to another user's site", async () => {
+    sites.findOneBy.mockResolvedValue(null);
+    await expect(service.updateSite(user, "foreign-site", { name: "Hijack" })).rejects.toBeInstanceOf(NotFoundException);
+    expect(sites.save).not.toHaveBeenCalled();
+  });
+
+  it("rejects a site slug already used by another site in the same account", async () => {
+    const site = { id: "site-a", userId, name: "A", slug: "a", location: null, status: "active" };
+    sites.findOneBy.mockImplementation(async (where: any) => where.id === "site-a" ? site : { id: "site-b" });
+    await expect(service.updateSite(user, "site-a", { slug: "site-b" })).rejects.toBeInstanceOf(ConflictException);
+    expect(sites.save).not.toHaveBeenCalled();
+  });
+
   it("lists only connectors owned by the authenticated user", async () => {
     connectors.find.mockResolvedValue([]);
     await service.listConnectors(user);
