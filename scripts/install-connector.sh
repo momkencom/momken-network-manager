@@ -13,7 +13,7 @@ MNM Connector installer
 Usage:
   sudo bash install-connector.sh --api-url https://mnm.example.com/api [--version v1.2.3]
 
-The installer downloads a signed-official GitHub release archive and verifies
+The installer downloads a GitHub release archive and verifies
 its published SHA-256 checksum before installing. It prompts for the one-time enrollment
 token without echoing it; the token is never written to disk.
 EOF
