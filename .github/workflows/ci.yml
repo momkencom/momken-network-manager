@@ -90,3 +90,9 @@ jobs:
           go-version: "1.24.x"
       - run: go test -race ./...
       - run: go vet ./...
+      - name: Validate connector installer shell syntax
+        run: bash -n ../../scripts/install-connector.sh
+      - name: Verify Linux release builds
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/mnm-connector-amd64 ./cmd/connector
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/mnm-connector-arm64 ./cmd/connector
