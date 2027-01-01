@@ -69,24 +69,6 @@ tar -xzf "$TMP_DIR/$ASSET" -C "$TMP_DIR"
 [[ -f "$TMP_DIR/mnm-connector" ]] || { echo "Release archive is missing mnm-connector." >&2; exit 1; }
 install -D -m 0755 "$TMP_DIR/mnm-connector" /usr/local/bin/mnm-connector
 
-if [[ -z "$BOOTSTRAP_TOKEN" ]]; then
-  read -r -s -p "Paste the one-time MNM enrollment token: " BOOTSTRAP_TOKEN
-  printf '\n'
-fi
-[[ -n "$BOOTSTRAP_TOKEN" ]] || { echo "Enrollment token is required." >&2; exit 1; }
-
-PAYLOAD="$(printf '%s\n%s' "$BOOTSTRAP_TOKEN" "$VERSION" | python3 -c 'import json,sys; token,version=sys.stdin.read().splitlines(); print(json.dumps({"bootstrapToken":token,"agentVersion":version}))')"
-RESPONSE="$(printf '%s' "$PAYLOAD" | curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d @- "$API_URL/edge/enroll")"
-unset BOOTSTRAP_TOKEN PAYLOAD MNM_BOOTSTRAP_TOKEN
-
-CONNECTOR_ID="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("connectorId",""))')"
-STATUS="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')"
-CERTIFICATE_TOKEN="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("certificateToken",""))')"
-[[ -n "$CONNECTOR_ID" && "$STATUS" == "awaiting_certificate" && -n "$CERTIFICATE_TOKEN" ]] || {
-  echo "Enrollment did not return a valid certificate challenge." >&2
-  exit 1
-}
-[[ "$CONNECTOR_ID" =~ ^[a-fA-F0-9-]{36}$ ]] || { echo "API returned an invalid connector ID." >&2; exit 1; }
 if ! command -v systemctl >/dev/null 2>&1; then
   echo "systemd is required to register the connector service." >&2
   exit 1
@@ -98,15 +80,43 @@ install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector
 install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector/certs
 install -d -o mnm-connector -g mnm-connector -m 0750 /var/lib/mnm-connector
 
-# Generate the private key and CSR locally. The private key never leaves this host.
+ENROLLMENT_FILE="/etc/mnm-connector/certs/enrollment.json"
+if [[ -s "$ENROLLMENT_FILE" ]]; then
+  echo "Resuming pending certificate enrollment for this connector."
+  CONNECTOR_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["connectorId"])' "$ENROLLMENT_FILE")"
+  CERTIFICATE_TOKEN="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["certificateToken"])' "$ENROLLMENT_FILE")"
+else
+  if [[ -z "$BOOTSTRAP_TOKEN" ]]; then
+    read -r -s -p "Paste the one-time MNM enrollment token: " BOOTSTRAP_TOKEN
+    printf '\n'
+  fi
+  [[ -n "$BOOTSTRAP_TOKEN" ]] || { echo "Enrollment token is required." >&2; exit 1; }
+  PAYLOAD="$(printf '%s\n%s' "$BOOTSTRAP_TOKEN" "$VERSION" | python3 -c 'import json,sys; token,version=sys.stdin.read().splitlines(); print(json.dumps({"bootstrapToken":token,"agentVersion":version}))')"
+  RESPONSE="$(printf '%s' "$PAYLOAD" | curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d @- "$API_URL/edge/enroll")"
+  unset BOOTSTRAP_TOKEN PAYLOAD MNM_BOOTSTRAP_TOKEN
+  CONNECTOR_ID="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("connectorId",""))')"
+  STATUS="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')"
+  CERTIFICATE_TOKEN="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("certificateToken",""))')"
+  [[ "$STATUS" == "awaiting_certificate" ]] || { echo "Bootstrap enrollment was not accepted." >&2; exit 1; }
+  printf '%s' "$RESPONSE" | python3 -c 'import json,sys; d=json.load(sys.stdin); json.dump({"connectorId":d["connectorId"],"certificateToken":d["certificateToken"]},open("/etc/mnm-connector/certs/enrollment.json","w"))'
+  chmod 0600 "$ENROLLMENT_FILE"
+  unset RESPONSE
+fi
+[[ "$CONNECTOR_ID" =~ ^[a-fA-F0-9-]{36}$ ]] || { echo "API returned an invalid connector ID." >&2; exit 1; }
+[[ "$CERTIFICATE_TOKEN" =~ ^[A-Za-z0-9_-]{40,128}$ ]] || { echo "Certificate challenge is invalid or expired; create a new connector enrollment." >&2; exit 1; }
+
+# Generate and retain the CSR across retries; only the public CSR is sent to the API.
 umask 077
-openssl req -new -newkey rsa:3072 -nodes \
-  -keyout /etc/mnm-connector/certs/client.key \
-  -out "$TMP_DIR/client.csr" \
-  -subj "/CN=$CONNECTOR_ID" \
-  -addext "subjectAltName=URI:spiffe://mnm/connectors/$CONNECTOR_ID"
-chown root:mnm-connector /etc/mnm-connector/certs/client.key
-chmod 0640 /etc/mnm-connector/certs/client.key
+if [[ ! -s /etc/mnm-connector/certs/client.key || ! -s /etc/mnm-connector/certs/client.csr ]]; then
+  rm -f /etc/mnm-connector/certs/client.key /etc/mnm-connector/certs/client.csr
+  openssl req -new -newkey rsa:3072 -nodes \
+    -keyout /etc/mnm-connector/certs/client.key \
+    -out /etc/mnm-connector/certs/client.csr \
+    -subj "/CN=$CONNECTOR_ID" \
+    -addext "subjectAltName=URI:spiffe://mnm/connectors/$CONNECTOR_ID"
+fi
+chown root:mnm-connector /etc/mnm-connector/certs/client.key /etc/mnm-connector/certs/client.csr
+chmod 0640 /etc/mnm-connector/certs/client.key /etc/mnm-connector/certs/client.csr
 
 CERTIFICATE_PAYLOAD="$(printf '%s\n' "$CERTIFICATE_TOKEN" "$(cat "$TMP_DIR/client.csr")" | python3 -c 'import json,sys; token,csr=sys.stdin.read().split("\n",1); print(json.dumps({"certificateToken":token,"csr":csr}))')"
 CERTIFICATE_RESPONSE="$(printf '%s' "$CERTIFICATE_PAYLOAD" | curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d @- "$API_URL/edge/certificates/enroll")"
@@ -137,7 +147,8 @@ with open("/etc/mnm-connector/connector.env","w") as f:
     f.write("MQTT_KEY_FILE=/etc/mnm-connector/certs/client.key\n")
     f.write("PORT=8081\n")
 '
-unset CERTIFICATE_RESPONSE
+unset CERTIFICATE_RESPONSE CERTIFICATE_TOKEN
+rm -f "$ENROLLMENT_FILE" /etc/mnm-connector/certs/client.csr
 chown root:mnm-connector /etc/mnm-connector/connector.env /etc/mnm-connector/certs/client.crt /etc/mnm-connector/certs/ca.pem
 chmod 0640 /etc/mnm-connector/connector.env /etc/mnm-connector/certs/client.crt /etc/mnm-connector/certs/ca.pem
 if [[ -f /etc/mnm-connector/certs/broker-ca.pem ]]; then
