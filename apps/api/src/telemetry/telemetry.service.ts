@@ -45,6 +45,24 @@ export class TelemetryService {
     }
   }
 
+  async markConnectorHeartbeat(connectorId: string, observedAt: Date): Promise<void> {
+    const connector = await this.connectors.findOneBy({ id: connectorId });
+    if (!connector || !connector.userId ||
+        (connector.status !== "certificate_issued" && connector.status !== "active") ||
+        !connector.certificateIssuedAt) {
+      throw new Error("Connector is not eligible to report an authenticated heartbeat");
+    }
+    const observedTime = observedAt.getTime();
+    if (!Number.isFinite(observedTime) || observedTime > Date.now() + 5 * 60_000 ||
+        observedTime < Date.now() - 5 * 60_000 ||
+        (connector.lastHeartbeatAt && observedTime <= connector.lastHeartbeatAt.getTime())) {
+      throw new Error("Connector heartbeat timestamp is stale, invalid, or out of order");
+    }
+    connector.lastHeartbeatAt = observedAt;
+    connector.status = "active";
+    await this.connectors.save(connector);
+  }
+
   history(user: AuthenticatedUser, deviceId: string, limit = 100) {
     return this.samples.find({
       where: { userId: user.userId, deviceId },
