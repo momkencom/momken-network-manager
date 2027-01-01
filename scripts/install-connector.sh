@@ -36,7 +36,7 @@ if [[ ! "$API_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/api$ ]]; then
   echo "--api-url must be https://host[:port]/api." >&2
   exit 2
 fi
-for command in curl tar sha256sum install uname python3 useradd id; do
+for command in curl tar sha256sum install uname python3 useradd id openssl; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 1; }
 done
 
@@ -81,11 +81,11 @@ unset BOOTSTRAP_TOKEN PAYLOAD MNM_BOOTSTRAP_TOKEN
 
 CONNECTOR_ID="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("connectorId",""))')"
 STATUS="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')"
-[[ -n "$CONNECTOR_ID" && "$STATUS" == "awaiting_certificate" ]] || {
-  echo "Enrollment was not accepted in the expected pending-certificate state." >&2
+CERTIFICATE_TOKEN="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("certificateToken",""))')"
+[[ -n "$CONNECTOR_ID" && "$STATUS" == "awaiting_certificate" && -n "$CERTIFICATE_TOKEN" ]] || {
+  echo "Enrollment did not return a valid certificate challenge." >&2
   exit 1
 }
-
 [[ "$CONNECTOR_ID" =~ ^[a-fA-F0-9-]{36}$ ]] || { echo "API returned an invalid connector ID." >&2; exit 1; }
 if ! command -v systemctl >/dev/null 2>&1; then
   echo "systemd is required to register the connector service." >&2
@@ -97,10 +97,44 @@ fi
 install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector
 install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector/certs
 install -d -o mnm-connector -g mnm-connector -m 0750 /var/lib/mnm-connector
-printf 'MNM_CONNECTOR_ID=%s\nMQTT_CONNECTOR_ID=%s\nMNM_AGENT_VERSION=%s\nMNM_API_URL=%s\nMNM_ENROLLMENT_STATUS=awaiting_certificate\nPORT=8081\n' \
-  "$CONNECTOR_ID" "$CONNECTOR_ID" "$VERSION" "$API_URL" > /etc/mnm-connector/connector.env
-chown root:mnm-connector /etc/mnm-connector/connector.env
-chmod 0640 /etc/mnm-connector/connector.env
+
+# Generate the private key and CSR locally. The private key never leaves this host.
+umask 077
+openssl req -new -newkey rsa:3072 -nodes \
+  -keyout /etc/mnm-connector/certs/client.key \
+  -out "$TMP_DIR/client.csr" \
+  -subj "/CN=$CONNECTOR_ID" \
+  -addext "subjectAltName=URI:spiffe://mnm/connectors/$CONNECTOR_ID"
+chown root:mnm-connector /etc/mnm-connector/certs/client.key
+chmod 0640 /etc/mnm-connector/certs/client.key
+
+CERTIFICATE_PAYLOAD="$(printf '%s\n' "$CERTIFICATE_TOKEN" "$(cat "$TMP_DIR/client.csr")" | python3 -c 'import json,sys; token,csr=sys.stdin.read().split("\n",1); print(json.dumps({"certificateToken":token,"csr":csr}))')"
+CERTIFICATE_RESPONSE="$(printf '%s' "$CERTIFICATE_PAYLOAD" | curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d @- "$API_URL/edge/certificates/enroll")"
+unset CERTIFICATE_TOKEN CERTIFICATE_PAYLOAD RESPONSE BOOTSTRAP_TOKEN MNM_BOOTSTRAP_TOKEN
+
+printf '%s' "$CERTIFICATE_RESPONSE" | python3 -c '
+import json,sys
+data=json.load(sys.stdin)
+if not data.get("certificate") or not data.get("issuingCa") or not data.get("mqttBrokerUrl","").startswith("mqtts://"):
+    raise SystemExit("Certificate authority response is incomplete or broker URL is not MQTT TLS.")
+with open("/etc/mnm-connector/certs/client.crt","w") as f: f.write(data["certificate"])
+with open("/etc/mnm-connector/certs/ca.pem","w") as f:
+    f.write(data["issuingCa"] + "\n")
+    for cert in data.get("caChain",[]): f.write(cert + "\n")
+with open("/etc/mnm-connector/connector.env","w") as f:
+    f.write("MNM_CONNECTOR_ID=" + data["connectorId"] + "\n")
+    f.write("MQTT_CONNECTOR_ID=" + data["connectorId"] + "\n")
+    f.write("MNM_AGENT_VERSION=" + data.get("agentVersion","") + "\n")
+    f.write("MQTT_BROKER_URL=" + data["mqttBrokerUrl"] + "\n")
+    f.write("MQTT_CA_FILE=/etc/mnm-connector/certs/ca.pem\n")
+    f.write("MQTT_CERT_FILE=/etc/mnm-connector/certs/client.crt\n")
+    f.write("MQTT_KEY_FILE=/etc/mnm-connector/certs/client.key\n")
+    f.write("PORT=8081\n")
+'
+unset CERTIFICATE_RESPONSE
+chown root:mnm-connector /etc/mnm-connector/connector.env /etc/mnm-connector/certs/client.crt /etc/mnm-connector/certs/ca.pem
+chmod 0640 /etc/mnm-connector/connector.env /etc/mnm-connector/certs/client.crt /etc/mnm-connector/certs/ca.pem
+
 cat > /etc/systemd/system/mnm-connector.service <<'UNIT'
 [Unit]
 Description=Momken Network Manager Connector Agent
@@ -131,6 +165,6 @@ systemctl daemon-reload
 systemctl enable --now mnm-connector.service
 printf 'Installed MNM Connector %s (%s).\n' "$VERSION" "$ARCH"
 printf 'Connector ID: %s\n' "$CONNECTOR_ID"
-echo "systemd service: active (local health endpoint only until certificates are issued)."
-echo "Enrollment accepted. The connector is awaiting CA-issued client credentials."
-echo "MQTT is not connected yet; do not mark this connector operational."
+echo "Client key generated locally and stored with restricted permissions."
+echo "Certificate issued by the configured Vault PKI authority."
+echo "MQTT mTLS connection is starting; verify /readyz for actual readiness."
