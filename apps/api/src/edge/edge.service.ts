@@ -167,6 +167,18 @@ export class EdgeService {
       throw new ServiceUnavailableException("Connector certificate authority is not configured");
     }
 
+    // Claim the exact challenge before contacting the CA. This makes concurrent
+    // submissions and replay attempts fail before a second certificate can be signed.
+    const claim = await this.dataSource.transaction(async manager => manager.createQueryBuilder()
+      .update(ConnectorEnrollmentToken)
+      .set({ certificateTokenConsumedAt: new Date() })
+      .where("id = :id AND certificate_token_hash = :tokenHash AND certificate_token_consumed_at IS NULL AND certificate_token_expires_at > :now",
+        { id: token.id, tokenHash: hashToken(input.certificateToken), now: new Date() })
+      .execute());
+    if (claim.affected !== 1) {
+      throw new UnauthorizedException("Certificate enrollment token has already been used");
+    }
+
     let response: Response;
     try {
       response = await fetch(`${vaultAddress.origin}/v1/${mount}/sign/${role}`, {
@@ -212,13 +224,6 @@ export class EdgeService {
     }
 
     await this.dataSource.transaction(async manager => {
-      const claim = await manager.createQueryBuilder()
-        .update(ConnectorEnrollmentToken)
-        .set({ certificateTokenConsumedAt: new Date() })
-        .where("id = :id AND certificate_token_consumed_at IS NULL AND certificate_token_expires_at > :now",
-          { id: token.id, now: new Date() })
-        .execute();
-      if (claim.affected !== 1) throw new UnauthorizedException("Certificate enrollment token has already been used");
       const repository = manager.getRepository(EdgeConnector);
       const current = await repository.findOneBy({ id: connector.id, userId: token.userId });
       if (!current || current.status !== "awaiting_certificate") {
@@ -245,6 +250,27 @@ export class EdgeService {
       mqttServerCa: process.env.MNM_MQTT_SERVER_CA_PEM_BASE64 ? Buffer.from(process.env.MNM_MQTT_SERVER_CA_PEM_BASE64, "base64").toString("utf8") : "",
       agentVersion: connector.agentVersion
     };
+  }
+
+  async reissueCertificateChallenge(user: AuthenticatedUser, connectorId: string) {
+    const connector = await this.connectors.findOneBy({ id: connectorId, userId: user.userId });
+    if (!connector) throw new NotFoundException("Connector not found");
+    if (connector.status !== "awaiting_certificate") {
+      throw new ConflictException("Connector is not awaiting a certificate");
+    }
+
+    const token = await this.tokens.findOneBy({ connectorId, userId: user.userId });
+    if (!token || !token.consumedAt) {
+      throw new ConflictException("Connector enrollment has not been completed");
+    }
+
+    const certificateToken = randomBytes(32).toString("base64url");
+    token.certificateTokenHash = hashToken(certificateToken);
+    token.certificateTokenExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    token.certificateTokenConsumedAt = null;
+    await this.tokens.save(token);
+    await this.writeAudit(user.userId, "connector.certificate_challenge_reissued");
+    return { connectorId, certificateToken, certificateTokenExpiresInSeconds: 600 };
   }
 
   async revokeConnector(user: AuthenticatedUser, connectorId: string) {
