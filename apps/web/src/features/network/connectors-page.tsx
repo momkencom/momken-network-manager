@@ -40,8 +40,13 @@ export function ConnectorsPage() {
     onError: (error) => toast.error(errorMessage(error)),
   })
   const revoke = useMutation({
-    mutationFn: (id: string) => apiRequest(`/edge/connectors/${id}/revoke`, { method: 'POST' }),
-    onSuccess: async () => { setRevokeTarget(null); await client.invalidateQueries({ queryKey: ['connectors'] }); toast.success('تم إلغاء الموصل') },
+    mutationFn: (id: string) => apiRequest<{ certificateRevocationStatus?: string }>(`/edge/connectors/${id}/revoke`, { method: 'POST' }),
+    onSuccess: async (result) => {
+      setRevokeTarget(null)
+      await client.invalidateQueries({ queryKey: ['connectors'] })
+      if (result.certificateRevocationStatus === 'pending') toast.warning('تم تعطيل الموصل محلياً، لكن تعذر تأكيد إبطال الشهادة لدى Vault. أعد المحاولة بعد استعادة الاتصال.')
+      else toast.success('تم إلغاء الموصل وإبطال الشهادة')
+    },
     onError: (error) => toast.error(errorMessage(error)),
   })
   function submit(event: FormEvent) { event.preventDefault(); create.mutate() }
@@ -67,14 +72,14 @@ export function ConnectorsPage() {
         <CardContent>
           <div className='grid gap-2 md:hidden'>
             {rows.map((item) => <div key={item.id} className='rounded-lg border p-3'>
-              <div className='flex items-start justify-between gap-3'><div className='min-w-0'><p className='truncate font-semibold'>{item.name}</p><p className='mt-1 text-xs text-muted-foreground'>{sites.data?.find((site) => site.id === item.siteId)?.name ?? '—'}</p></div><StatusBadge status={item.status} /></div>
-              <div className='mt-3 flex items-center justify-between gap-2'><span dir='ltr' className='text-xs text-muted-foreground'>{item.kind === 'linux_go' ? 'Linux / Go' : 'MikroTik RouterOS'}</span>{isAdmin && item.status !== 'revoked' && <Button size='sm' variant='outline' onClick={() => setRevokeTarget(item)}><ShieldOff className='me-2 size-4' /> إلغاء</Button>}</div>
+              <div className='flex items-start justify-between gap-3'><div className='min-w-0'><p className='truncate font-semibold'>{item.name}</p><p className='mt-1 text-xs text-muted-foreground'>{sites.data?.find((site) => site.id === item.siteId)?.name ?? '—'}</p></div><div className='flex flex-col items-end gap-1'><StatusBadge status={item.status} />{item.certificateRevocationStatus === 'pending' && <span className='text-[11px] text-amber-700 dark:text-amber-400'>إبطال الشهادة قيد المحاولة</span>}</div></div>
+              <div className='mt-3 flex items-center justify-between gap-2'><span dir='ltr' className='text-xs text-muted-foreground'>{item.kind === 'linux_go' ? 'Linux / Go' : 'MikroTik RouterOS'}</span>{isAdmin && (item.status !== 'revoked' || item.certificateRevocationStatus === 'pending') && <Button size='sm' variant='outline' onClick={() => setRevokeTarget(item)}><ShieldOff className='me-2 size-4' /> {item.status === 'revoked' ? 'إعادة محاولة الإبطال' : 'إلغاء'}</Button>}</div>
             </div>)}
             {query.isLoading && <p className='py-6 text-center text-sm text-muted-foreground'>جارٍ تحميل الموصلات...</p>}
             {!query.isLoading && rows.length === 0 && <p className='py-6 text-center text-sm text-muted-foreground'>{search ? 'لا توجد نتائج مطابقة.' : 'لا توجد موصلات مسجلة.'}</p>}
           </div>
           <div className='hidden overflow-x-auto md:block'><Table><TableHeader><TableRow><TableHead>الموصل</TableHead><TableHead>النوع</TableHead><TableHead>الموقع</TableHead><TableHead>الحالة</TableHead>{isAdmin && <TableHead className='text-end'>الإجراء</TableHead>}</TableRow></TableHeader><TableBody>
-          {rows.map((item) => <TableRow key={item.id}><TableCell><div className='flex items-center gap-2'><span className='flex size-8 items-center justify-center rounded-lg bg-muted'><RadioTower className='size-4' /></span><span className='font-medium'>{item.name}</span></div></TableCell><TableCell dir='ltr' className='text-start'>{item.kind === 'linux_go' ? 'Linux / Go' : 'MikroTik RouterOS'}</TableCell><TableCell>{sites.data?.find((site) => site.id === item.siteId)?.name ?? '—'}</TableCell><TableCell><StatusBadge status={item.status} /></TableCell>{isAdmin && <TableCell className='text-end'>{item.status !== 'revoked' && <Button size='sm' variant='outline' onClick={() => setRevokeTarget(item)}><ShieldOff className='me-2 size-4' /> إلغاء</Button>}</TableCell>}</TableRow>)}
+          {rows.map((item) => <TableRow key={item.id}><TableCell><div className='flex items-center gap-2'><span className='flex size-8 items-center justify-center rounded-lg bg-muted'><RadioTower className='size-4' /></span><span className='font-medium'>{item.name}</span></div></TableCell><TableCell dir='ltr' className='text-start'>{item.kind === 'linux_go' ? 'Linux / Go' : 'MikroTik RouterOS'}</TableCell><TableCell>{sites.data?.find((site) => site.id === item.siteId)?.name ?? '—'}</TableCell><TableCell><div className='flex flex-col items-start gap-1'><StatusBadge status={item.status} />{item.certificateRevocationStatus === 'pending' && <span className='text-xs text-amber-700 dark:text-amber-400'>إبطال الشهادة قيد المحاولة</span>}</div></TableCell>{isAdmin && <TableCell className='text-end'>{(item.status !== 'revoked' || item.certificateRevocationStatus === 'pending') && <Button size='sm' variant='outline' onClick={() => setRevokeTarget(item)}><ShieldOff className='me-2 size-4' /> {item.status === 'revoked' ? 'إعادة محاولة الإبطال' : 'إلغاء'}</Button>}</TableCell>}</TableRow>)}
           {query.isLoading && <TableRow><TableCell colSpan={isAdmin ? 5 : 4} className='h-24 text-center text-muted-foreground'>جارٍ تحميل الموصلات...</TableCell></TableRow>}
           {query.error && <TableRow><TableCell colSpan={isAdmin ? 5 : 4} className='h-24 text-center text-destructive'>{errorMessage(query.error)}</TableCell></TableRow>}
           {!query.isLoading && !query.error && rows.length === 0 && <TableRow><TableCell colSpan={isAdmin ? 5 : 4} className='h-28 text-center text-muted-foreground'>{search ? 'لا توجد نتائج مطابقة.' : 'لا توجد موصلات مسجلة. ابدأ بتسجيل أول موصل.'}</TableCell></TableRow>}
@@ -102,7 +107,7 @@ export function ConnectorsPage() {
         <DialogFooter><Button variant='outline' onClick={() => setTokenOpen(false)}>إغلاق</Button><Button onClick={() => void copyToken()}><Copy className='me-2 size-4' /> نسخ الرمز</Button></DialogFooter>
       </DialogContent></Dialog>
 
-      <Dialog open={!!revokeTarget} onOpenChange={(value) => { if (!value) setRevokeTarget(null) }}><DialogContent><DialogHeader><DialogTitle>إلغاء الموصل</DialogTitle><DialogDescription>سيتم إلغاء <strong>{revokeTarget?.name}</strong> وإبطال رموز التسجيل غير المستخدمة. لا يمكن التراجع عن هذا الإجراء من الواجهة.</DialogDescription></DialogHeader><DialogFooter><Button variant='outline' onClick={() => setRevokeTarget(null)}>تراجع</Button><Button variant='destructive' disabled={revoke.isPending} onClick={() => revokeTarget && revoke.mutate(revokeTarget.id)}>{revoke.isPending ? 'جارٍ الإلغاء...' : 'تأكيد الإلغاء'}</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={!!revokeTarget} onOpenChange={(value) => { if (!value) setRevokeTarget(null) }}><DialogContent><DialogHeader><DialogTitle>{revokeTarget?.status === 'revoked' ? 'إعادة محاولة إبطال الشهادة' : 'إلغاء الموصل'}</DialogTitle><DialogDescription>{revokeTarget?.status === 'revoked' ? 'الموصل معطّل بالفعل. ستتم إعادة محاولة إبطال شهادته لدى Vault.' : <>سيتم تعطيل <strong>{revokeTarget?.name}</strong> وإبطال رموز التسجيل غير المستخدمة، ثم طلب إبطال شهادته لدى Vault.</>}</DialogDescription></DialogHeader><DialogFooter><Button variant='outline' onClick={() => setRevokeTarget(null)}>تراجع</Button><Button variant='destructive' disabled={revoke.isPending} onClick={() => revokeTarget && revoke.mutate(revokeTarget.id)}>{revoke.isPending ? 'جارٍ التنفيذ...' : revokeTarget?.status === 'revoked' ? 'إعادة المحاولة' : 'تأكيد الإلغاء'}</Button></DialogFooter></DialogContent></Dialog>
     </PageShell>
   )
 }
