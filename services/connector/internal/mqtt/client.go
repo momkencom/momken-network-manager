@@ -26,6 +26,7 @@ type Config struct {
 	BrokerURL string
 	ConnectorID string
 	CAFile string
+	BrokerCAFile string
 	CertFile string
 	KeyFile string
 	HeartbeatInterval time.Duration
@@ -56,6 +57,7 @@ func ConfigFromEnv() (Config, error) {
 		BrokerURL: os.Getenv("MQTT_BROKER_URL"),
 		ConnectorID: os.Getenv("MQTT_CONNECTOR_ID"),
 		CAFile: os.Getenv("MQTT_CA_FILE"),
+		BrokerCAFile: os.Getenv("MQTT_SERVER_CA_FILE"),
 		CertFile: os.Getenv("MQTT_CERT_FILE"),
 		KeyFile: os.Getenv("MQTT_KEY_FILE"),
 		HeartbeatInterval: 30 * time.Second,
@@ -91,9 +93,17 @@ func tlsConfig(c Config) (*tls.Config, error) {
 	if _, err := leaf.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
 		return nil, fmt.Errorf("connector certificate is not trusted by configured CA: %w", err)
 	}
+	var brokerRoots *x509.CertPool
+	if c.BrokerCAFile != "" {
+		brokerPEM, err := os.ReadFile(c.BrokerCAFile)
+		if err != nil { return nil, fmt.Errorf("read MQTT broker CA: %w", err) }
+		brokerRoots = x509.NewCertPool()
+		if !brokerRoots.AppendCertsFromPEM(brokerPEM) { return nil, errors.New("MQTT broker CA file contains no valid certificates") }
+	}
 	cert.Leaf = leaf
 	broker, _ := url.Parse(c.BrokerURL)
-	return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: broker.Hostname(), RootCAs: roots, Certificates: []tls.Certificate{cert}}, nil
+	// nil RootCAs deliberately uses the operating system's public trust store.
+	return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: broker.Hostname(), RootCAs: brokerRoots, Certificates: []tls.Certificate{cert}}, nil
 }
 
 func verifyConnectorCertificate(cert *x509.Certificate, connectorID string) error {
