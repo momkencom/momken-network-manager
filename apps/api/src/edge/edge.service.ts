@@ -229,7 +229,8 @@ export class EdgeService {
       certificate: certificatePem,
       issuingCa,
       caChain,
-      mqttBrokerUrl: brokerUrl
+      mqttBrokerUrl: brokerUrl,
+      agentVersion: connector.agentVersion
     };
   }
 
@@ -238,8 +239,8 @@ export class EdgeService {
     if (!connector) throw new NotFoundException("Connector not found");
     connector.status = "revoked";
     await this.connectors.save(connector);
-    await this.tokens.createQueryBuilder().update().set({ consumedAt: new Date() })
-      .where("connector_id = :connectorId AND consumed_at IS NULL", { connectorId }).execute();
+    await this.tokens.createQueryBuilder().update().set({ consumedAt: new Date(), certificateTokenConsumedAt: new Date() })
+      .where("connector_id = :connectorId AND (consumed_at IS NULL OR certificate_token_consumed_at IS NULL)", { connectorId }).execute();
     await this.writeAudit(user.userId, "connector.revoked");
     return { id: connector.id, status: connector.status };
   }
