@@ -24,7 +24,7 @@ export function ConnectorsPage() {
   const [kind, setKind] = useState('linux_go')
   const [token, setToken] = useState('')
   const [tokenExpiresIn, setTokenExpiresIn] = useState(0)
-  const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || window.location.origin + '/api').replace(/\/$/, '')
+  const apiBaseUrl = new URL(import.meta.env.VITE_API_BASE_URL || '/api', window.location.origin).toString().replace(/\/$/, '')
   const installCommand = `curl -fsSLo /tmp/mnm-connector-install.sh https://raw.githubusercontent.com/momkencom/momken-network-manager/feature/mnm-clients-users-implementation/scripts/install-connector.sh && sudo bash /tmp/mnm-connector-install.sh --api-url '${apiBaseUrl}'`
   const [search, setSearch] = useState('')
   const sites = useQuery({ queryKey: ['sites'], queryFn: () => apiRequest<Site[]>('/sites') })
