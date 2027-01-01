@@ -8,7 +8,17 @@ describe("TelemetryService user ownership", () => {
   let service: TelemetryService;
 
   beforeEach(() => {
-    connectors = { findOneBy: jest.fn(), save: jest.fn(async value => value), createQueryBuilder: jest.fn(() => ({ update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 1 }) }) }) })) })) };
+    connectors = {
+      findOneBy: jest.fn(),
+      save: jest.fn(async value => value),
+      createQueryBuilder: jest.fn(() => ({
+        update: () => ({
+          set: () => ({
+            where: () => ({ execute: async () => ({ affected: 1 }) })
+          })
+        })
+      }))
+    };
     devices = { findOneBy: jest.fn(), save: jest.fn(async value => value) };
     samples = {
       create: jest.fn(value => value),
