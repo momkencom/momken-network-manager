@@ -16,7 +16,7 @@ COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --prod --no-frozen-lockfile --filter @mnm/api...
 
 FROM node:22-alpine AS runtime
-RUN apk add --no-cache libc6-compat libstdc++ \
+RUN apk add --no-cache libc6-compat libstdc++ openssl \
   && addgroup -S mnm \
   && adduser -S -G mnm mnm
 WORKDIR /app
