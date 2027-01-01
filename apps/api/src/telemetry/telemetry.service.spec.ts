@@ -8,7 +8,7 @@ describe("TelemetryService user ownership", () => {
   let service: TelemetryService;
 
   beforeEach(() => {
-    connectors = { findOneBy: jest.fn(), save: jest.fn(async value => value) };
+    connectors = { findOneBy: jest.fn(), save: jest.fn(async value => value), createQueryBuilder: jest.fn(() => ({ update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 1 }) }) }) })) })) };
     devices = { findOneBy: jest.fn(), save: jest.fn(async value => value) };
     samples = {
       create: jest.fn(value => value),
@@ -70,15 +70,14 @@ describe("TelemetryService user ownership", () => {
   it("marks a certificate-issued connector active only after a fresh authenticated heartbeat", async () => {
     const connector = {
       id: "connector-a", userId: ownerId, status: "certificate_issued",
-      certificateIssuedAt: new Date(Date.now() - 60_000), lastHeartbeatAt: null
+      certificateIssuedAt: new Date(Date.now() - 60_000), certificateExpiresAt: new Date(Date.now() + 60_000), lastHeartbeatAt: null
     };
     connectors.findOneBy.mockResolvedValue(connector);
     const heartbeatAt = new Date();
     await service.markConnectorHeartbeat("connector-a", heartbeatAt);
     expect(connectors.findOneBy).toHaveBeenCalledWith({ id: "connector-a" });
-    expect(connectors.save).toHaveBeenCalledWith(expect.objectContaining({
-      status: "active", lastHeartbeatAt: heartbeatAt
-    }));
+    expect(connectors.createQueryBuilder).toHaveBeenCalled();
+    expect(connectors.save).not.toHaveBeenCalled();
   });
 
   it("never reactivates a revoked connector from a heartbeat", async () => {
@@ -90,11 +89,23 @@ describe("TelemetryService user ownership", () => {
     expect(connectors.save).not.toHaveBeenCalled();
   });
 
+  it("allows an offline connector to recover with a fresh heartbeat", async () => {
+    connectors.findOneBy.mockResolvedValue({ id: "connector-a", userId: ownerId, status: "offline", certificateIssuedAt: new Date(Date.now() - 60_000), certificateExpiresAt: new Date(Date.now() + 60_000), lastHeartbeatAt: new Date(Date.now() - 120_000) });
+    await service.markConnectorHeartbeat("connector-a", new Date());
+    expect(connectors.createQueryBuilder).toHaveBeenCalled();
+  });
+
+  it("rejects heartbeats after certificate expiry", async () => {
+    connectors.findOneBy.mockResolvedValue({ id: "connector-a", userId: ownerId, status: "active", certificateIssuedAt: new Date(Date.now() - 120_000), certificateExpiresAt: new Date(Date.now() - 1000), lastHeartbeatAt: null });
+    await expect(service.markConnectorHeartbeat("connector-a", new Date())).rejects.toThrow(/not eligible/);
+    expect(connectors.createQueryBuilder).not.toHaveBeenCalled();
+  });
+
   it("rejects replayed or out-of-order connector heartbeats", async () => {
     const previous = new Date(Date.now() - 1000);
     connectors.findOneBy.mockResolvedValue({
       id: "connector-a", userId: ownerId, status: "active",
-      certificateIssuedAt: new Date(Date.now() - 60_000), lastHeartbeatAt: previous
+      certificateIssuedAt: new Date(Date.now() - 60_000), certificateExpiresAt: new Date(Date.now() + 60_000), lastHeartbeatAt: previous
     });
     await expect(service.markConnectorHeartbeat("connector-a", previous)).rejects.toThrow(/stale/);
     expect(connectors.save).not.toHaveBeenCalled();
