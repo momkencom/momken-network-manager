@@ -22,5 +22,6 @@ export class EdgeConnector {
   @Column({ name: "certificate_serial_number", type: "varchar", length: 128, nullable: true }) certificateSerialNumber!: string | null;
   @Column({ name: "certificate_expires_at", type: DATE_COLUMN_TYPE, nullable: true }) certificateExpiresAt!: Date | null;
   @Column({ name: "certificate_issued_at", type: DATE_COLUMN_TYPE, nullable: true }) certificateIssuedAt!: Date | null;
+  @Column({ name: "certificate_revocation_status", type: "varchar", length: 16, nullable: true }) certificateRevocationStatus!: "pending" | "revoked" | null;
   @CreateDateColumn({ name: "created_at", type: DATE_COLUMN_TYPE }) createdAt!: Date;
 }
