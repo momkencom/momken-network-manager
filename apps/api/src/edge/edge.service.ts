@@ -172,6 +172,12 @@ export class EdgeService {
     if (!rootCaBase64) {
       throw new ServiceUnavailableException("Connector certificate trust root is not configured");
     }
+    const rootCaPem = Buffer.from(rootCaBase64, "base64").toString("utf8");
+    try {
+      validateTrustRootPem(rootCaPem);
+    } catch {
+      throw new ServiceUnavailableException("Configured connector certificate trust root is invalid");
+    }
     let csrPublicKeyDerBase64: string;
     try {
       csrPublicKeyDerBase64 = await validateConnectorCsr(input.csr);
@@ -224,7 +230,6 @@ export class EdgeService {
 
     let issued;
     try {
-      const rootCaPem = Buffer.from(rootCaBase64, "base64").toString("utf8");
       issued = await validateIssuedConnectorCertificate({
         csrPublicKeyDerBase64,
         certificatePem,

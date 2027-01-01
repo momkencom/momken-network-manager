@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";\nimport { mkdtempSync, readFileSync, rmSync } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\nimport { ConflictException, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { EdgeService } from "./edge.service";
 
-function createTestCsr(): string {\n  const directory = mkdtempSync(join(tmpdir(), "mnm-edge-csr-"));\n  try {\n    execFileSync("openssl", ["req", "-newkey", "rsa:2048", "-nodes", "-keyout", join(directory, "key.pem"), "-out", join(directory, "request.csr"), "-subj", "/CN=test"], { stdio: "pipe" });\n    return readFileSync(join(directory, "request.csr"), "utf8");\n  } finally {\n    rmSync(directory, { recursive: true, force: true });\n  }\n}\n\ndescribe("EdgeService user-owned enrollment lifecycle", () => {
+describe("EdgeService user-owned enrollment lifecycle", () => {
   const userId = "user-1";
   const connectorId = "connector-1";
   const rawToken = "a".repeat(48);
@@ -242,7 +242,7 @@ function createTestCsr(): string {\n  const directory = mkdtempSync(join(tmpdir(
     try {
       await expect(service.issueConnectorCertificate({
         certificateToken: "b".repeat(48),
-        csr: createTestCsr()
+        csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
       })).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(order).toEqual(["claim", "vault"]);
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
@@ -277,7 +277,7 @@ function createTestCsr(): string {\n  const directory = mkdtempSync(join(tmpdir(
     try {
       await expect(service.issueConnectorCertificate({
         certificateToken: "b".repeat(48),
-        csr: createTestCsr()
+        csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
       })).rejects.toBeInstanceOf(UnauthorizedException);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {

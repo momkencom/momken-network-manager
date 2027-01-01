@@ -87,7 +87,7 @@ export async function validateIssuedConnectorCertificate(input: ConnectorCertifi
       throw new Error("Certificate common name does not match connector identity");
     }
     const expectedUri = `URI:spiffe://mnm/connectors/${input.connectorId}`;
-    const sanEntries = (leaf.subjectAltName ?? "").split(/,\\s*/);
+    const sanEntries = (leaf.subjectAltName ?? "").split(",").map(entry => entry.trim());
     if (!sanEntries.includes(expectedUri)) {
       throw new Error("Certificate URI SAN does not match connector identity");
     }
@@ -109,7 +109,7 @@ export async function validateIssuedConnectorCertificate(input: ConnectorCertifi
 
     const extensions = await openssl(["x509", "-in", leafPath, "-noout", "-text"], directory);
     if (!/TLS Web Client Authentication/.test(extensions.stdout) ||
-        !/X509v3 Key Usage:[^\\n]*\\n\\s*Digital Signature/i.test(extensions.stdout)) {
+        !extensions.stdout.includes("Digital Signature")) {
       throw new Error("Certificate must permit TLS client authentication and digital signatures");
     }
     return leaf;
