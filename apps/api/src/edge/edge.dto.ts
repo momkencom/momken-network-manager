@@ -20,7 +20,7 @@ export class EnrollConnectorDto {
 
 export class IssueConnectorCertificateDto {
   @IsString() @Length(40, 128) certificateToken!: string;
-  @IsString() @Length(100, 16384) @Matches(/^-----BEGIN CERTIFICATE REQUEST-----[\\s\\S]+-----END CERTIFICATE REQUEST-----\\s*$/) csr!: string;
+  @IsString() @Length(100, 16384) @Matches(/^-----BEGIN CERTIFICATE REQUEST-----[\s\S]+-----END CERTIFICATE REQUEST-----\s*$/) csr!: string;
 }
 
 export class UpdateSiteDto {
