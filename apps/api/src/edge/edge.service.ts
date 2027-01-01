@@ -251,11 +251,12 @@ export class EdgeService {
     const connector = await this.connectors.findOneBy({ id: connectorId, userId: user.userId });
     if (!connector) throw new NotFoundException("Connector not found");
 
-    if (connector.status !== "revoked") {
+    if (connector.status !== "revoked" || (connector.certificateSerialNumber && !connector.certificateRevocationStatus)) {
+      const wasRevoked = connector.status === "revoked";
       connector.status = "revoked";
       connector.certificateRevocationStatus = connector.certificateSerialNumber ? "pending" : null;
       await this.connectors.save(connector);
-      await this.writeAudit(user.userId, "connector.revoked");
+      await this.writeAudit(user.userId, wasRevoked ? "connector.certificate_revocation_retried" : "connector.revoked");
     }
 
     // Repeated revoke requests also invalidate any outstanding enrollment challenges.
@@ -299,7 +300,14 @@ export class EdgeService {
         body: JSON.stringify({ serial_number: vaultSerial }),
         signal: AbortSignal.timeout(10_000)
       });
-      return response.ok;
+      if (response.ok) return true;
+      if (response.status === 400) {
+        const body = await response.json().catch(() => null) as { errors?: unknown };
+        return Array.isArray(body?.errors) && body.errors.some(
+          (message): message is string => typeof message === "string" && /already revoked/i.test(message)
+        );
+      }
+      return false;
     } catch {
       return false;
     }
