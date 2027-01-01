@@ -18,7 +18,12 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
   beforeEach(() => {
     sites = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
     connectors = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x), createQueryBuilder: jest.fn(() => ({ update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 0 }) }) }) }) })) };
-    tokens = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x), createQueryBuilder: jest.fn() };
+    tokens = {
+      findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x),
+      createQueryBuilder: jest.fn(() => ({
+        update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 1 }) }) }) })
+      }))
+    };
     audit = { create: jest.fn(x => x), save: jest.fn(async x => x) };
     dataSource = { transaction: jest.fn() };
     service = new EdgeService(dataSource, sites, connectors, tokens, audit);
@@ -84,6 +89,55 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
       name: "Edge A", siteId: "foreign-site", kind: "linux_go"
     })).rejects.toBeInstanceOf(NotFoundException);
     expect(sites.findOneBy).toHaveBeenCalledWith({ id: "foreign-site", userId, status: "active" });
+  });
+
+  it("revokes an issued certificate through Vault and records completion", async () => {
+    const previous = {
+      address: process.env.MNM_VAULT_ADDR, token: process.env.MNM_VAULT_TOKEN,
+      mount: process.env.MNM_VAULT_PKI_MOUNT
+    };
+    process.env.MNM_VAULT_ADDR = "https://vault.example.test";
+    process.env.MNM_VAULT_TOKEN = "test-only-token";
+    process.env.MNM_VAULT_PKI_MOUNT = "pki";
+    const connector = {
+      id: connectorId, userId, status: "active", certificateSerialNumber: "01ABCD",
+      certificateRevocationStatus: null
+    };
+    connectors.findOneBy.mockResolvedValue(connector);
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
+    try {
+      const result = await service.revokeConnector(user, connectorId);
+      expect(fetchSpy).toHaveBeenCalledWith("https://vault.example.test/v1/pki/revoke", expect.objectContaining({
+        method: "POST", body: JSON.stringify({ serial_number: "01:ab:cd" })
+      }));
+      expect(result).toEqual({ id: connectorId, status: "revoked", certificateRevocationStatus: "revoked" });
+    } finally {
+      fetchSpy.mockRestore();
+      if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
+      if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
+      if (previous.mount) process.env.MNM_VAULT_PKI_MOUNT = previous.mount; else delete process.env.MNM_VAULT_PKI_MOUNT;
+    }
+  });
+
+  it("keeps Vault revocation pending when the authority is unavailable", async () => {
+    const previous = { address: process.env.MNM_VAULT_ADDR, token: process.env.MNM_VAULT_TOKEN };
+    process.env.MNM_VAULT_ADDR = "https://vault.example.test";
+    process.env.MNM_VAULT_TOKEN = "test-only-token";
+    const connector = {
+      id: connectorId, userId, status: "active", certificateSerialNumber: "01ABCD",
+      certificateRevocationStatus: null
+    };
+    connectors.findOneBy.mockResolvedValue(connector);
+    const fetchSpy = jest.spyOn(global, "fetch").mockRejectedValue(new Error("Vault unavailable"));
+    try {
+      const result = await service.revokeConnector(user, connectorId);
+      expect(result.certificateRevocationStatus).toBe("pending");
+      expect(connector.status).toBe("revoked");
+    } finally {
+      fetchSpy.mockRestore();
+      if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
+      if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
+    }
   });
 
   it("rejects invalid and expired bootstrap tokens", async () => {
