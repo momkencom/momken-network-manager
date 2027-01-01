@@ -13,5 +13,8 @@ export class ConnectorEnrollmentToken {
   @Column({ name: "token_hash", type: "varchar", length: 64, unique: true }) tokenHash!: string;
   @Column({ name: "expires_at", type: DATE_COLUMN_TYPE }) expiresAt!: Date;
   @Column({ name: "consumed_at", type: DATE_COLUMN_TYPE, nullable: true }) consumedAt!: Date | null;
+  @Column({ name: "certificate_token_hash", type: "varchar", length: 64, nullable: true, unique: true }) certificateTokenHash!: string | null;
+  @Column({ name: "certificate_token_expires_at", type: DATE_COLUMN_TYPE, nullable: true }) certificateTokenExpiresAt!: Date | null;
+  @Column({ name: "certificate_token_consumed_at", type: DATE_COLUMN_TYPE, nullable: true }) certificateTokenConsumedAt!: Date | null;
   @CreateDateColumn({ name: "created_at", type: DATE_COLUMN_TYPE }) createdAt!: Date;
 }
