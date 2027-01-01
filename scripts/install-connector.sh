@@ -74,7 +74,7 @@ if ! command -v systemctl >/dev/null 2>&1; then
   exit 1
 fi
 if ! id mnm-connector >/dev/null 2>&1; then
-  useradd --system --home-dir /var/lib/mnm-connector --create-home --shell /usr/sbin/nologin mnm-connector
+  useradd --system --user-group --home-dir /var/lib/mnm-connector --create-home --shell /usr/sbin/nologin mnm-connector
 fi
 install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector
 install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector/certs
