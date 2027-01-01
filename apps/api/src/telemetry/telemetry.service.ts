@@ -29,6 +29,10 @@ export class TelemetryService {
     if (!connector.certificateExpiresAt || connector.certificateExpiresAt.getTime() <= Date.now()) {
       throw new Error("Connector certificate has expired or has no recorded expiry");
     }
+    const heartbeatTimeoutMs = this.heartbeatTimeoutSeconds() * 1000;
+    if (!connector.lastHeartbeatAt || Date.now() - connector.lastHeartbeatAt.getTime() > heartbeatTimeoutMs) {
+      throw new Error("Connector heartbeat is stale; telemetry is rejected until the agent reconnects");
+    }
     const device = await this.devices.findOneBy({
       id: envelope.deviceId, userId: connector.userId, siteId: connector.siteId, connectorId: connector.id
     });
@@ -68,6 +72,11 @@ export class TelemetryService {
         now: new Date(), observedAt
       }).execute();
     if (updated.affected !== 1) throw new Error("Connector heartbeat was concurrently superseded or connector is no longer eligible");
+  }
+
+  private heartbeatTimeoutSeconds(): number {
+    const configured = Number(process.env.CONNECTOR_HEARTBEAT_TIMEOUT_SECONDS ?? 90);
+    return Number.isInteger(configured) && configured >= 30 && configured <= 3600 ? configured : 90;
   }
 
   history(user: AuthenticatedUser, deviceId: string, limit = 100) {
