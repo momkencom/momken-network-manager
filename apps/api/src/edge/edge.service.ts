@@ -6,7 +6,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DataSource, Repository } from "typeorm";
 import { AuditEvent, ConnectorEnrollmentToken, EdgeConnector, Site } from "../database/entities";
 import type { AuthenticatedUser } from "../auth/auth.decorators";
-import type { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto } from "./edge.dto";
+import type { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto, UpdateSiteDto } from "./edge.dto";
 
 const hashToken = (token: string): string => createHash("sha256").update(token, "utf8").digest("hex");
 
@@ -31,6 +31,23 @@ export class EdgeService {
     await this.sites.save(site);
     await this.writeAudit(user.userId, "site.created");
     return site;
+  }
+
+  async updateSite(user: AuthenticatedUser, siteId: string, input: UpdateSiteDto) {
+    const site = await this.sites.findOneBy({ id: siteId, userId: user.userId });
+    if (!site) throw new NotFoundException("Site not found");
+    if (input.slug !== undefined) {
+      const slug = input.slug.trim().toLowerCase();
+      const duplicate = await this.sites.findOneBy({ userId: user.userId, slug });
+      if (duplicate && duplicate.id !== site.id) throw new ConflictException("Site slug already exists");
+      site.slug = slug;
+    }
+    if (input.name !== undefined) site.name = input.name.trim();
+    if (input.location !== undefined) site.location = input.location?.trim() || null;
+    if (input.status !== undefined) site.status = input.status;
+    const saved = await this.sites.save(site);
+    await this.writeAudit(user.userId, "site.updated");
+    return saved;
   }
 
   listSites(user: AuthenticatedUser) {
