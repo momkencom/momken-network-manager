@@ -97,7 +97,7 @@ export function ConnectorsPage() {
           <p className='text-xs leading-6 text-muted-foreground'>نفّذ الأمر على خادم Linux الذي سيستضيف الموصل. سيطلب منك المثبّت رمز التسجيل دون إظهاره أثناء الكتابة، ثم يتحقق من SHA-256 للحزمة قبل تثبيتها.</p>
           <code dir='ltr' className='block max-h-28 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-2 text-xs'>{installCommand}</code>
           <Button type='button' variant='outline' onClick={() => void copyInstallCommand()}><Copy className='me-2 size-4' /> نسخ أمر التثبيت</Button>
-          <p className='text-xs text-amber-700 dark:text-amber-400'>بعد التسجيل ستظهر الحالة «بانتظار الشهادة». لن يبدأ اتصال MQTT الموثوق حتى إصدار شهادة العميل وتكوينها؛ لا تعتبر الموصل جاهزاً للإنتاج قبل ذلك.</p>
+          <p className='text-xs text-amber-700 dark:text-amber-400'>إذا كانت سلطة Vault ووسيط MQTT مهيأين في المنصة، سيولّد المثبّت المفتاح محلياً ويصدر شهادة mTLS ويضبط الاتصال. ستصبح الحالة «نشطة» بعد أول نبضة اتصال موثقة؛ إذا تعذر الوصول إلى Vault فأعد تشغيل أمر التثبيت لاستكمال التسجيل.</p>
         </div>
         <DialogFooter><Button variant='outline' onClick={() => setTokenOpen(false)}>إغلاق</Button><Button onClick={() => void copyToken()}><Copy className='me-2 size-4' /> نسخ الرمز</Button></DialogFooter>
       </DialogContent></Dialog>
