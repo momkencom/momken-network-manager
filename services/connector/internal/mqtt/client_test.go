@@ -37,12 +37,18 @@ func TestVerifyConnectorIdentityRequiresCNAndSPIFFEURI(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil { t.Fatal(err) }
 	spiffe, _ := url.Parse("spiffe://mnm/connectors/c-123")
-	template := &x509.Certificate{SerialNumber:big.NewInt(1), Subject:pkix.Name{CommonName:"c-123"}, URIs:[]*url.URL{spiffe}, NotBefore:time.Now().Add(-time.Minute), NotAfter:time.Now().Add(time.Hour), KeyUsage:x509.KeyUsageDigitalSignature}
+	template := &x509.Certificate{SerialNumber:big.NewInt(1), Subject:pkix.Name{CommonName:"c-123"}, URIs:[]*url.URL{spiffe}, NotBefore:time.Now().Add(-time.Minute), NotAfter:time.Now().Add(time.Hour), KeyUsage:x509.KeyUsageDigitalSignature, ExtKeyUsage:[]x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil { t.Fatal(err) }
 	cert, err := x509.ParseCertificate(der)
 	if err != nil { t.Fatal(err) }
 	if err := verifyConnectorCertificate(cert, "c-123"); err != nil { t.Fatalf("valid identity rejected: %v", err) }
 	if err := verifyConnectorCertificate(cert, "other"); err == nil { t.Fatal("mismatched connector ID accepted") }
+	wrongUsage := *cert
+	wrongUsage.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+	if err := verifyConnectorCertificate(&wrongUsage, "c-123"); err == nil { t.Fatal("server-only certificate accepted for client authentication") }
+	expired := *cert
+	expired.NotAfter = time.Now().Add(-time.Minute)
+	if err := verifyConnectorCertificate(&expired, "c-123"); err == nil { t.Fatal("expired connector certificate accepted") }
 }
 
