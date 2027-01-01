@@ -31,6 +31,7 @@ type Config struct {
 	HeartbeatInterval time.Duration
 	MinReconnectDelay time.Duration
 	MaxReconnectDelay time.Duration
+	OnState func(string)
 }
 
 func (c Config) Validate() error {
@@ -94,6 +95,11 @@ func tlsConfig(c Config) (*tls.Config, error) {
 
 func verifyConnectorCertificate(cert *x509.Certificate, connectorID string) error {
 	if cert == nil { return errors.New("connector certificate is missing") }
+	now := time.Now()
+	if now.Before(cert.NotBefore) || !now.Before(cert.NotAfter) { return errors.New("connector certificate is outside its validity period") }
+	clientAuth := false
+	for _, usage := range cert.ExtKeyUsage { if usage == x509.ExtKeyUsageClientAuth { clientAuth = true } }
+	if !clientAuth { return errors.New("connector certificate is missing client authentication usage") }
 	if cert.Subject.CommonName != connectorID { return errors.New("connector certificate CN does not match configured connector ID") }
 	expected := "spiffe://mnm/connectors/" + connectorID
 	for _, uri := range cert.URIs { if uri.String() == expected { return nil } }
@@ -104,20 +110,24 @@ func verifyConnectorCertificate(cert *x509.Certificate, connectorID string) erro
 // only status and heartbeat publishing; remote command execution is not enabled.
 func Run(ctx context.Context, c Config) error {
 	if err := c.Validate(); err != nil { return err }
+	setState(c, "connecting")
 	tc, err := tlsConfig(c)
-	if err != nil { return err }
+	if err != nil { setState(c, "certificate_error"); return err }
 	backoff := c.MinReconnectDelay
 	for ctx.Err() == nil {
 		err = runSession(ctx, c, tc)
-		if ctx.Err() != nil { return nil }
+		if ctx.Err() != nil { setState(c, "stopped"); return nil }
+		setState(c, "disconnected")
 		if err == nil { err = errors.New("MQTT session ended") }
 		delay := jitter(backoff)
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
+			setState(c, "stopped")
 			return nil
 		case <-timer.C:
+			setState(c, "connecting")
 		}
 		if backoff < c.MaxReconnectDelay {
 			backoff *= 2
@@ -148,6 +158,7 @@ func runSession(ctx context.Context, c Config, tc *tls.Config) error {
 	if err != nil { return fmt.Errorf("read MQTT CONNACK: %w", err) }
 	if kind != 0x20 || len(body) != 2 || body[1] != 0 { return errors.New("MQTT broker rejected CONNECT") }
 
+	setState(c, "online")
 	readErrors := make(chan error, 1)
 	go func() {
 		for {
@@ -178,6 +189,8 @@ func runSession(ctx context.Context, c Config, tc *tls.Config) error {
 		}
 	}
 }
+
+func setState(c Config, status string) { if c.OnState != nil { c.OnState(status) } }
 
 func keepAliveSecondsDuration() time.Duration { return time.Duration(keepAliveSeconds) * time.Second }
 
