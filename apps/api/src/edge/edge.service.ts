@@ -111,6 +111,10 @@ export class EdgeService {
       connector.agentVersion = input.agentVersion?.trim() || null;
       connector.enrolledAt = new Date();
       await connectors.save(connector);
+      token.certificateTokenHash = hashToken(certificateToken);
+      token.certificateTokenExpiresAt = certificateTokenExpiresAt;
+      token.certificateTokenConsumedAt = null;
+      await manager.getRepository(ConnectorEnrollmentToken).save(token);
       await manager.getRepository(AuditEvent).save(manager.getRepository(AuditEvent).create({
         id: randomUUID(), tenantId: null, userId: token.userId, actorUserId: null,
         action: "connector.enrollment_token_redeemed", ipAddress: null
@@ -120,6 +124,8 @@ export class EdgeService {
 
     return {
       connectorId: result.id,
+      certificateToken,
+      certificateTokenExpiresInSeconds: 600,
       status: result.status,
       nextStep: "certificate_enrollment_required",
       message: "Bootstrap accepted. This connector is not yet trusted for MQTT access."
