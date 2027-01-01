@@ -93,7 +93,9 @@ export class EdgeService {
       throw new UnauthorizedException("Invalid, expired, or already used enrollment token");
     }
 
-    const certificateToken = randomBytes(32).toString("base64url");\n    const certificateTokenExpiresAt = new Date(Date.now() + 10 * 60 * 1000);\n    const result = await this.dataSource.transaction(async manager => {
+    const certificateToken = randomBytes(32).toString("base64url");
+    const certificateTokenExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const result = await this.dataSource.transaction(async manager => {
       const claim = await manager.createQueryBuilder()
         .update(ConnectorEnrollmentToken)
         .set({ consumedAt: new Date() })
