@@ -70,7 +70,7 @@ describe("TelemetryService user ownership", () => {
 
   it("rejects a device belonging to a different user or connector", async () => {
     connectors.findOneBy.mockResolvedValue({
-      id: "connector-a", userId: ownerId, siteId: "site-a", status: "active"
+      id: "connector-a", userId: ownerId, siteId: "site-a", status: "active", certificateExpiresAt: new Date(Date.now() + 60_000)
     });
     devices.findOneBy.mockResolvedValue(null);
     await expect(service.ingest("connector-a", envelope)).rejects.toThrow(/not assigned/);
