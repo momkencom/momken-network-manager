@@ -211,6 +211,83 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     expect(result.certificateTokenExpiresInSeconds).toBe(600);
   });
 
+  it("atomically claims the certificate challenge before contacting Vault", async () => {
+    const previous = {
+      address: process.env.MNM_VAULT_ADDR,
+      token: process.env.MNM_VAULT_TOKEN,
+      broker: process.env.MNM_MQTT_BROKER_URL
+    };
+    process.env.MNM_VAULT_ADDR = "https://vault.example.test";
+    process.env.MNM_VAULT_TOKEN = "test-only-token";
+    process.env.MNM_MQTT_BROKER_URL = "mqtts://broker.example.test:8883";
+    const challenge = {
+      id: "token-1", userId, connectorId, certificateTokenHash: createHash("sha256").update("b".repeat(48)).digest("hex"),
+      certificateTokenConsumedAt: null, certificateTokenExpiresAt: new Date(Date.now() + 60000)
+    };
+    tokens.findOneBy.mockResolvedValue(challenge);
+    connectors.findOneBy.mockResolvedValue({ id: connectorId, userId, status: "awaiting_certificate" });
+    const order: string[] = [];
+    dataSource.transaction.mockImplementation(async (callback: any) => {
+      order.push("claim");
+      return callback({
+        createQueryBuilder: () => ({
+          update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 1 }) }) }) })
+        })
+      });
+    });
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => {
+      order.push("vault");
+      throw new Error("Vault unavailable");
+    });
+    try {
+      await expect(service.issueConnectorCertificate({
+        certificateToken: "b".repeat(48),
+        csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
+      })).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(order).toEqual(["claim", "vault"]);
+      expect(challenge.certificateTokenConsumedAt).toBeNull();
+    } finally {
+      fetchSpy.mockRestore();
+      if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
+      if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
+      if (previous.broker) process.env.MNM_MQTT_BROKER_URL = previous.broker; else delete process.env.MNM_MQTT_BROKER_URL;
+    }
+  });
+
+  it("rejects a replayed certificate challenge before calling Vault", async () => {
+    const previous = {
+      address: process.env.MNM_VAULT_ADDR,
+      token: process.env.MNM_VAULT_TOKEN,
+      broker: process.env.MNM_MQTT_BROKER_URL
+    };
+    process.env.MNM_VAULT_ADDR = "https://vault.example.test";
+    process.env.MNM_VAULT_TOKEN = "test-only-token";
+    process.env.MNM_MQTT_BROKER_URL = "mqtts://broker.example.test:8883";
+    tokens.findOneBy.mockResolvedValue({
+      id: "token-1", userId, connectorId, certificateTokenConsumedAt: null,
+      certificateTokenExpiresAt: new Date(Date.now() + 60000)
+    });
+    connectors.findOneBy.mockResolvedValue({ id: connectorId, userId, status: "awaiting_certificate" });
+    dataSource.transaction.mockImplementation(async (callback: any) => callback({
+      createQueryBuilder: () => ({
+        update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 0 }) }) }) })
+      })
+    }));
+    const fetchSpy = jest.spyOn(global, "fetch");
+    try {
+      await expect(service.issueConnectorCertificate({
+        certificateToken: "b".repeat(48),
+        csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
+      })).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
+      if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
+      if (previous.broker) process.env.MNM_MQTT_BROKER_URL = previous.broker; else delete process.env.MNM_MQTT_BROKER_URL;
+    }
+  });
+
   it("rejects an invalid certificate enrollment token before contacting the CA", async () => {
     tokens.findOneBy.mockResolvedValue(null);
     await expect(service.issueConnectorCertificate({
