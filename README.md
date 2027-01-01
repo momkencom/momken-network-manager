@@ -64,7 +64,8 @@ There is no public registration endpoint. Global Admin is bootstrapped through t
 - `GET /sites` — list only the authenticated user's sites.
 - `POST /sites/connectors` — register a connector (`client_admin` only; returns a one-time bootstrap token).
 - `GET /edge/connectors` — list only the authenticated user's connectors.
-- `POST /edge/enroll` — redeem a bootstrap token (public, one-time token).
+- `POST /edge/enroll` — redeem a bootstrap token (public, one-time token; returns a short-lived certificate challenge).
+- `POST /edge/certificates/enroll` — submit a device-generated CSR and exchange the one-time certificate challenge for a Vault-issued client certificate.
 - `POST /edge/connectors/:id/revoke` — revoke an owned connector (`client_admin` only).
 - `GET /devices` — list only the authenticated user's devices (optional `siteId` query).
 - `POST /devices` — register a device (`client_admin` or `operator`).
@@ -84,7 +85,24 @@ Connector enrollment JSON: `bootstrapToken` and optional `agentVersion`. Site cr
 4. The installer downloads the selected GitHub Release binary, verifies its published SHA-256 checksum, installs a restricted `mnm-connector` system user and hardened systemd unit, then redeems the token over HTTPS. The token is entered through a hidden prompt and is not stored in the environment file.
 5. Check the service with `systemctl status mnm-connector` and its local health endpoint at `http://127.0.0.1:8081/healthz` (process liveness, bound to loopback only) and `http://127.0.0.1:8081/readyz` (HTTP 200 only after MQTT CONNACK; HTTP 503 while awaiting certificates, connecting, or disconnected).
 
-The current enrollment API intentionally transitions the connector to `awaiting_certificate`. The systemd service and local health endpoint can run, but MQTT/mTLS remains inactive until the platform issues the connector-specific CA-signed client certificate and broker configuration. Do not expose the local health port publicly. The release workflow publishes Linux `amd64` and `arm64` archives plus `SHA256SUMS` when a `v*.*.*` tag is pushed. A checksum detects archive corruption; it is not a cryptographic release signature.
+The installer creates the connector's RSA private key locally with restrictive permissions, submits only its CSR, and redeems a separate 10-minute certificate challenge. The API signs through HashiCorp Vault PKI; the Vault token is never sent to the agent. Configure the API with `MNM_VAULT_ADDR` (HTTPS), `MNM_VAULT_TOKEN` (policy limited to the configured PKI role's sign endpoint), `MNM_VAULT_PKI_MOUNT`, `MNM_VAULT_PKI_ROLE`, and `MNM_MQTT_BROKER_URL` (must use `mqtts://`). Optionally set `MNM_MQTT_SERVER_CA_PEM` when the broker uses a private TLS CA; otherwise the Go agent uses the host's system trust store for the broker certificate. The client issuer chain and broker server trust are deliberately separate.
+
+Example Vault role (replace `mnm-pki` with the configured mount):
+```sh
+vault secrets enable -path=mnm-pki pki
+vault write mnm-pki/roles/mnm-connectors \
+  allow_any_name=true \
+  allowed_uri_sans="spiffe://mnm/connectors/*" \
+  client_flag=true server_flag=false \
+  key_type=rsa key_bits=3072 max_ttl=8760h
+vault policy write mnm-connector-signer - <<'POLICY'
+path "mnm-pki/sign/mnm-connectors" {
+  capabilities = ["update"]
+}
+POLICY
+```
+
+Use a dedicated Vault token with only that policy. The broker must trust the issuing CA and enforce per-connector ACLs on `mnm/connectors/{connectorId}/#`; certificate issuance alone does not configure broker ACLs. Do not expose the agent's loopback-only health endpoints publicly. The release workflow publishes Linux `amd64` and `arm64` archives plus `SHA256SUMS` when a `v*.*.*` tag is pushed. A checksum detects archive corruption; it is not a cryptographic release signature.
 
 ## Legacy data migration
 
@@ -92,4 +110,4 @@ The ownership migration preserves existing IDs and non-ownership data while addi
 
 ## Security boundary
 
-Bootstrap tokens are stored only as SHA-256 digests, expire, and are atomically single-use. Redeeming one leaves the connector in `awaiting_certificate`; it does not establish a trusted connector identity or permit MQTT access. Production onboarding remains blocked until CSR validation, CA-backed certificate issuance, mTLS, per-connector broker ACLs, certificate rotation/revocation propagation and real NAT/CGNAT connectivity tests are implemented.
+Bootstrap tokens are stored only as SHA-256 digests, expire, and are atomically single-use. Redeeming one leaves the connector in `awaiting_certificate`; it does not establish a trusted connector identity or permit MQTT access. Production onboarding still requires an operational Vault PKI mount and broker-side per-connector ACL enforcement. Automated certificate renewal, broker ACL provisioning/revocation propagation and real NAT/CGNAT connectivity tests remain outstanding.
