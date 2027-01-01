@@ -17,3 +17,10 @@ export class EnrollConnectorDto {
   @IsString() @Length(40, 128) bootstrapToken!: string;
   @IsOptional() @IsString() @Length(1, 40) agentVersion?: string;
 }
+
+export class UpdateSiteDto {
+  @IsOptional() @IsString() @Length(2, 120) name?: string;
+  @IsOptional() @IsString() @Length(2, 60) @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) slug?: string;
+  @IsOptional() @IsString() @Length(2, 240) location?: string | null;
+  @IsOptional() @IsIn(["active", "suspended"]) status?: "active" | "suspended";
+}
