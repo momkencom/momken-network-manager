@@ -66,7 +66,7 @@ export class EdgeService {
         { userId: user.userId, statuses: ["active", "certificate_issued"], staleBefore, now }).execute();
     return this.connectors.find({
       where: { userId: user.userId },
-      select: ["id", "userId", "siteId", "name", "kind", "status", "agentVersion", "lastHeartbeatAt", "enrolledAt", "certificateSerialNumber", "certificateIssuedAt", "certificateExpiresAt", "createdAt"],
+      select: ["id", "userId", "siteId", "name", "kind", "status", "agentVersion", "lastHeartbeatAt", "enrolledAt", "certificateSerialNumber", "certificateIssuedAt", "certificateExpiresAt", "certificateRevocationStatus", "createdAt"],
       order: { createdAt: "DESC" }
     });
   }
@@ -250,12 +250,57 @@ export class EdgeService {
   async revokeConnector(user: AuthenticatedUser, connectorId: string) {
     const connector = await this.connectors.findOneBy({ id: connectorId, userId: user.userId });
     if (!connector) throw new NotFoundException("Connector not found");
-    connector.status = "revoked";
-    await this.connectors.save(connector);
-    await this.tokens.createQueryBuilder().update().set({ consumedAt: new Date(), certificateTokenConsumedAt: new Date() })
-      .where("connector_id = :connectorId AND (consumed_at IS NULL OR certificate_token_consumed_at IS NULL)", { connectorId }).execute();
-    await this.writeAudit(user.userId, "connector.revoked");
-    return { id: connector.id, status: connector.status };
+
+    if (connector.status !== "revoked") {
+      connector.status = "revoked";
+      connector.certificateRevocationStatus = connector.certificateSerialNumber ? "pending" : null;
+      await this.connectors.save(connector);
+      await this.tokens.createQueryBuilder().update().set({ consumedAt: new Date(), certificateTokenConsumedAt: new Date() })
+        .where("connector_id = :connectorId AND (consumed_at IS NULL OR certificate_token_consumed_at IS NULL)", { connectorId }).execute();
+      await this.writeAudit(user.userId, "connector.revoked");
+    }
+
+    if (connector.certificateSerialNumber && connector.certificateRevocationStatus === "pending") {
+      const revoked = await this.revokeVaultCertificate(connector.certificateSerialNumber);
+      if (revoked) {
+        connector.certificateRevocationStatus = "revoked";
+        await this.connectors.save(connector);
+        await this.writeAudit(user.userId, "connector.certificate_revoked");
+      }
+    }
+    return {
+      id: connector.id,
+      status: connector.status,
+      certificateRevocationStatus: connector.certificateRevocationStatus ?? "not_required"
+    };
+  }
+
+  private async revokeVaultCertificate(serialNumber: string): Promise<boolean> {
+    let address: URL;
+    try {
+      address = new URL(process.env.MNM_VAULT_ADDR ?? "");
+    } catch {
+      return false;
+    }
+    const token = process.env.MNM_VAULT_TOKEN;
+    const mount = process.env.MNM_VAULT_PKI_MOUNT ?? "pki";
+    if (address.protocol !== "https:" || !token ||
+        !/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(mount) ||
+        !/^[0-9a-fA-F]+$/.test(serialNumber)) return false;
+
+    const normalized = serialNumber.length % 2 ? "0" + serialNumber : serialNumber;
+    const vaultSerial = normalized.match(/.{2}/g)!.join(":").toLowerCase();
+    try {
+      const response = await fetch(`${address.origin}/v1/${mount}/revoke`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Vault-Token": token },
+        body: JSON.stringify({ serial_number: vaultSerial }),
+        signal: AbortSignal.timeout(10_000)
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
   }
 
   private heartbeatTimeoutSeconds(): number {
