@@ -340,7 +340,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     tokens.findOneBy.mockResolvedValue(null);
     await expect(service.issueConnectorCertificate({
       certificateToken: "b".repeat(48),
-      csr: "-----BEGIN CERTIFICATE REQUEST-----\n" + "x".repeat(120) + "\n-----END CERTIFICATE REQUEST-----"
+      csr: testPki.csr
     })).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
@@ -363,7 +363,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     try {
       await expect(service.issueConnectorCertificate({
         certificateToken: "c".repeat(48),
-        csr: "-----BEGIN CERTIFICATE REQUEST-----\n" + "x".repeat(120) + "\n-----END CERTIFICATE REQUEST-----"
+        csr: testPki.csr
       })).rejects.toBeInstanceOf(ServiceUnavailableException);
     } finally {
       if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
