@@ -80,6 +80,7 @@ install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector
 install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector/certs
 install -d -o mnm-connector -g mnm-connector -m 0750 /var/lib/mnm-connector
 
+umask 077
 ENROLLMENT_FILE="/etc/mnm-connector/certs/enrollment.json"
 if [[ -s "$ENROLLMENT_FILE" ]]; then
   echo "Resuming pending certificate enrollment for this connector."
@@ -102,6 +103,7 @@ else
   chmod 0600 "$ENROLLMENT_FILE"
   unset RESPONSE
 fi
+unset BOOTSTRAP_TOKEN MNM_BOOTSTRAP_TOKEN
 [[ "$CONNECTOR_ID" =~ ^[a-fA-F0-9-]{36}$ ]] || { echo "API returned an invalid connector ID." >&2; exit 1; }
 [[ "$CERTIFICATE_TOKEN" =~ ^[A-Za-z0-9_-]{40,128}$ ]] || { echo "Certificate challenge is invalid or expired; create a new connector enrollment." >&2; exit 1; }
 
