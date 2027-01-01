@@ -40,9 +40,9 @@ describe("connector certificate validation", () => {
     otherRootPem = readFileSync(join(directory, "other-root.crt"), "utf8");
 
     run(["req", "-newkey", "rsa:2048", "-nodes", "-keyout", "connector.key", "-out", "request.csr",
-      "-subj", \`/CN=\${connectorId}\`]);
+      "-subj", "/CN=" + connectorId]);
     run(["req", "-newkey", "rsa:2048", "-nodes", "-keyout", "other.key", "-out", "other.csr",
-      "-subj", \`/CN=\${connectorId}\`]);
+      "-subj", "/CN=" + connectorId]);
     run(["req", "-newkey", "rsa:2048", "-nodes", "-keyout", "wrong-cn.key", "-out", "wrong-cn.csr",
       "-subj", "/CN=wrong-connector"]);
     csr = readFileSync(join(directory, "request.csr"), "utf8");
@@ -53,7 +53,7 @@ describe("connector certificate validation", () => {
       "basicConstraints=critical,CA:FALSE",
       "keyUsage=critical,digitalSignature",
       "extendedKeyUsage=clientAuth",
-      \`subjectAltName=URI:spiffe://mnm/connectors/\${connectorId}\`
+      "subjectAltName=URI:spiffe://mnm/connectors/" + connectorId
     ].join("\n");
     validLeaf = sign("valid.crt", extensions);
     wrongSanLeaf = sign("wrong-san.crt", extensions.replace(connectorId, "another-connector"));
