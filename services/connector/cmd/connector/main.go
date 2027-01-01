@@ -19,17 +19,21 @@ func main() {
 	if port == "" {
 		port = "8081"
 	}
-	server := &http.Server{Addr: "127.0.0.1:" + port, Handler: health.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	state := health.NewState("starting")
+	server := &http.Server{Addr: "127.0.0.1:" + port, Handler: health.Handler(state), ReadHeaderTimeout: 5 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	if os.Getenv("MQTT_BROKER_URL") == "" {
+		state.Set("awaiting_certificate")
 		log.Printf("connector %s installed; awaiting CA-issued client credentials and MQTT configuration", os.Getenv("MQTT_CONNECTOR_ID"))
 	} else {
 		config, err := mqtt.ConfigFromEnv()
 		if err != nil {
+			state.Set("configuration_error")
 			log.Fatalf("connector MQTT configuration: %v", err)
 		}
+		config.OnState = state.Set
 		go func() {
 			if err := mqtt.Run(ctx, config); err != nil && !errors.Is(err, context.Canceled) {
 				log.Printf("connector MQTT runtime stopped: %v", err)
