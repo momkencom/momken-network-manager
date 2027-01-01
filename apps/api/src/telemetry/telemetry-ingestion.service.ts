@@ -63,7 +63,7 @@ export class TelemetryIngestionService implements OnModuleInit, OnModuleDestroy 
             observedAt > Date.now() + MAX_CLOCK_SKEW_MS || observedAt < Date.now() - MAX_CLOCK_SKEW_MS) {
           throw new Error("Invalid connector heartbeat");
         }
-        await this.telemetry.markConnectorHeartbeat(heartbeatMatch[1], new Date(observedAt));
+        await this.telemetry.markConnectorHeartbeat(heartbeatMatch[1]!, new Date(observedAt));
         return;
       }
 
