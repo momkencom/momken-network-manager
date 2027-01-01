@@ -62,8 +62,8 @@ export class EdgeService {
       .where("user_id = :userId AND status IN (:...statuses) AND certificate_expires_at IS NOT NULL AND certificate_expires_at <= :now",
         { userId: user.userId, statuses: ["certificate_issued", "active", "offline"], now }).execute();
     await this.connectors.createQueryBuilder().update(EdgeConnector).set({ status: "offline" })
-      .where("user_id = :userId AND status = :active AND last_heartbeat_at IS NOT NULL AND last_heartbeat_at < :staleBefore AND (certificate_expires_at IS NULL OR certificate_expires_at > :now)",
-        { userId: user.userId, active: "active", staleBefore, now }).execute();
+      .where("user_id = :userId AND status IN (:...statuses) AND COALESCE(last_heartbeat_at, certificate_issued_at) < :staleBefore AND (certificate_expires_at IS NULL OR certificate_expires_at > :now)",
+        { userId: user.userId, statuses: ["active", "certificate_issued"], staleBefore, now }).execute();
     return this.connectors.find({
       where: { userId: user.userId },
       select: ["id", "userId", "siteId", "name", "kind", "status", "agentVersion", "lastHeartbeatAt", "enrolledAt", "certificateSerialNumber", "certificateIssuedAt", "certificateExpiresAt", "createdAt"],
