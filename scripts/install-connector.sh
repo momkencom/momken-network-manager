@@ -122,12 +122,17 @@ with open("/etc/mnm-connector/certs/client.crt","w") as f:
     f.write(data["certificate"] + "\n" + "\n".join(chain) + "\n")
 with open("/etc/mnm-connector/certs/ca.pem","w") as f:
     f.write("\n".join(chain) + "\n")
+server_ca_file=""
+if data.get("mqttServerCa"):
+    with open("/etc/mnm-connector/certs/broker-ca.pem","w") as f: f.write(data["mqttServerCa"])
+    server_ca_file="/etc/mnm-connector/certs/broker-ca.pem"
 with open("/etc/mnm-connector/connector.env","w") as f:
     f.write("MNM_CONNECTOR_ID=" + data["connectorId"] + "\n")
     f.write("MQTT_CONNECTOR_ID=" + data["connectorId"] + "\n")
     f.write("MNM_AGENT_VERSION=" + data.get("agentVersion","") + "\n")
     f.write("MQTT_BROKER_URL=" + data["mqttBrokerUrl"] + "\n")
     f.write("MQTT_CA_FILE=/etc/mnm-connector/certs/ca.pem\n")
+    f.write("MQTT_SERVER_CA_FILE=" + server_ca_file + "\n")
     f.write("MQTT_CERT_FILE=/etc/mnm-connector/certs/client.crt\n")
     f.write("MQTT_KEY_FILE=/etc/mnm-connector/certs/client.key\n")
     f.write("PORT=8081\n")
