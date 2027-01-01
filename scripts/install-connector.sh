@@ -75,7 +75,7 @@ if [[ -z "$BOOTSTRAP_TOKEN" ]]; then
 fi
 [[ -n "$BOOTSTRAP_TOKEN" ]] || { echo "Enrollment token is required." >&2; exit 1; }
 
-PAYLOAD="$(printf '%s\\n%s' "$BOOTSTRAP_TOKEN" "$VERSION" | python3 -c 'import json,sys; token,version=sys.stdin.read().splitlines(); print(json.dumps({"bootstrapToken":token,"agentVersion":version}))')"
+PAYLOAD="$(printf '%s\n%s' "$BOOTSTRAP_TOKEN" "$VERSION" | python3 -c 'import json,sys; token,version=sys.stdin.read().splitlines(); print(json.dumps({"bootstrapToken":token,"agentVersion":version}))')"
 RESPONSE="$(printf '%s' "$PAYLOAD" | curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d @- "$API_URL/edge/enroll")"
 unset BOOTSTRAP_TOKEN PAYLOAD MNM_BOOTSTRAP_TOKEN
 
@@ -97,7 +97,7 @@ fi
 install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector
 install -d -o root -g mnm-connector -m 0750 /etc/mnm-connector/certs
 install -d -o mnm-connector -g mnm-connector -m 0750 /var/lib/mnm-connector
-printf 'MNM_CONNECTOR_ID=%s\\nMQTT_CONNECTOR_ID=%s\\nMNM_AGENT_VERSION=%s\\nMNM_API_URL=%s\\nMNM_ENROLLMENT_STATUS=awaiting_certificate\\nPORT=8081\\n' \\
+printf 'MNM_CONNECTOR_ID=%s\nMQTT_CONNECTOR_ID=%s\nMNM_AGENT_VERSION=%s\nMNM_API_URL=%s\nMNM_ENROLLMENT_STATUS=awaiting_certificate\nPORT=8081\n' \
   "$CONNECTOR_ID" "$CONNECTOR_ID" "$VERSION" "$API_URL" > /etc/mnm-connector/connector.env
 chown root:mnm-connector /etc/mnm-connector/connector.env
 chmod 0640 /etc/mnm-connector/connector.env
@@ -129,8 +129,8 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
 systemctl enable --now mnm-connector.service
-printf 'Installed MNM Connector %s (%s).\\n' "$VERSION" "$ARCH"
-printf 'Connector ID: %s\\n' "$CONNECTOR_ID"
+printf 'Installed MNM Connector %s (%s).\n' "$VERSION" "$ARCH"
+printf 'Connector ID: %s\n' "$CONNECTOR_ID"
 echo "systemd service: active (local health endpoint only until certificates are issued)."
 echo "Enrollment accepted. The connector is awaiting CA-issued client credentials."
 echo "MQTT is not connected yet; do not mark this connector operational."
