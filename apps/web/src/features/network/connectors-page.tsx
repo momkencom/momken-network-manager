@@ -46,7 +46,8 @@ export function ConnectorsPage() {
       setRevokeTarget(null)
       await client.invalidateQueries({ queryKey: ['connectors'] })
       if (result.certificateRevocationStatus === 'pending') toast.warning('تم تعطيل الموصل محلياً، لكن تعذر تأكيد إبطال الشهادة لدى Vault. أعد المحاولة بعد استعادة الاتصال.')
-      else toast.success('تم إلغاء الموصل وإبطال الشهادة')
+      else if (result.certificateRevocationStatus === 'not_required') toast.success('تم إلغاء الموصل؛ لم تكن له شهادة صادرة.')
+      else toast.success('أكد Vault إبطال الشهادة. تأكد من تحديث CRL وإعادة تحميله في وسيط MQTT.')
     },
     onError: (error) => toast.error(errorMessage(error)),
   })
