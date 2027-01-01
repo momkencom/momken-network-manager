@@ -15,3 +15,8 @@ The ingestion service validates topic/envelope connector identity and bounded me
 MQTT ingestion is disabled when `MQTT_INGESTION_URL` is unset. Setting the URL without all three TLS files fails application startup rather than silently falling back to unauthenticated MQTT.
 
 This code does not configure or deploy a broker, provision the API subscriber certificate, or prove a live mTLS connection. The Go connector currently publishes connector heartbeat/status only; device telemetry requires a collector and publisher implementation in a later phase.
+
+
+## Connector liveness and certificate expiry
+
+The API reconciles connector state when the authenticated account lists its connectors. A connector becomes `offline` when no authenticated heartbeat has been received within `CONNECTOR_HEARTBEAT_TIMEOUT_SECONDS` (default 90 seconds; accepted configuration range 30–3600). A certificate-issued connector that never sends its first heartbeat is also marked offline after the same timeout. Expired certificates move eligible connectors to `expired`; revoked connectors remain revoked. Telemetry ingestion and heartbeat transitions reject expired certificates even before the next dashboard reconciliation. A fresh, strictly newer heartbeat can recover an offline connector while its certificate remains valid.
