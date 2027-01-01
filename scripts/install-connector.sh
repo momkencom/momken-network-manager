@@ -140,6 +140,10 @@ with open("/etc/mnm-connector/connector.env","w") as f:
 unset CERTIFICATE_RESPONSE
 chown root:mnm-connector /etc/mnm-connector/connector.env /etc/mnm-connector/certs/client.crt /etc/mnm-connector/certs/ca.pem
 chmod 0640 /etc/mnm-connector/connector.env /etc/mnm-connector/certs/client.crt /etc/mnm-connector/certs/ca.pem
+if [[ -f /etc/mnm-connector/certs/broker-ca.pem ]]; then
+  chown root:mnm-connector /etc/mnm-connector/certs/broker-ca.pem
+  chmod 0640 /etc/mnm-connector/certs/broker-ca.pem
+fi
 
 cat > /etc/systemd/system/mnm-connector.service <<'UNIT'
 [Unit]
