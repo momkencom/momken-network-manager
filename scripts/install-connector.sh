@@ -117,10 +117,11 @@ import json,sys
 data=json.load(sys.stdin)
 if not data.get("certificate") or not data.get("issuingCa") or not data.get("mqttBrokerUrl","").startswith("mqtts://"):
     raise SystemExit("Certificate authority response is incomplete or broker URL is not MQTT TLS.")
-chain=data.get("caChain") or [data["issuingCa"]]\nwith open("/etc/mnm-connector/certs/client.crt","w") as f:\n    f.write(data["certificate"] + "\\n")\n    for cert in chain: f.write(cert + "\\n")
+chain=data.get("caChain") or [data["issuingCa"]]
+with open("/etc/mnm-connector/certs/client.crt","w") as f:
+    f.write(data["certificate"] + "\n" + "\n".join(chain) + "\n")
 with open("/etc/mnm-connector/certs/ca.pem","w") as f:
-    f.write(data["issuingCa"] + "\n")
-    for cert in data.get("caChain",[]): f.write(cert + "\n")
+    f.write("\n".join(chain) + "\n")
 with open("/etc/mnm-connector/connector.env","w") as f:
     f.write("MNM_CONNECTOR_ID=" + data["connectorId"] + "\n")
     f.write("MQTT_CONNECTOR_ID=" + data["connectorId"] + "\n")
