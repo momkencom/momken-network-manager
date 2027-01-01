@@ -133,6 +133,9 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
       const result = await service.revokeConnector(user, connectorId);
       expect(result.certificateRevocationStatus).toBe("pending");
       expect(connector.status).toBe("revoked");
+      fetchSpy.mockResolvedValueOnce({ ok: true } as Response);
+      const retried = await service.revokeConnector(user, connectorId);
+      expect(retried.certificateRevocationStatus).toBe("revoked");
     } finally {
       fetchSpy.mockRestore();
       if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
