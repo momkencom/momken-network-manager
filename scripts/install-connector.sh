@@ -120,7 +120,7 @@ fi
 chown root:mnm-connector /etc/mnm-connector/certs/client.key /etc/mnm-connector/certs/client.csr
 chmod 0640 /etc/mnm-connector/certs/client.key /etc/mnm-connector/certs/client.csr
 
-CERTIFICATE_PAYLOAD="$(printf '%s\n' "$CERTIFICATE_TOKEN" "$(cat "$TMP_DIR/client.csr")" | python3 -c 'import json,sys; token,csr=sys.stdin.read().split("\n",1); print(json.dumps({"certificateToken":token,"csr":csr}))')"
+CERTIFICATE_PAYLOAD="$(printf '%s\n' "$CERTIFICATE_TOKEN" "$(cat "/etc/mnm-connector/certs/client.csr")" | python3 -c 'import json,sys; token,csr=sys.stdin.read().split("\n",1); print(json.dumps({"certificateToken":token,"csr":csr}))')"
 CERTIFICATE_RESPONSE="$(printf '%s' "$CERTIFICATE_PAYLOAD" | curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d @- "$API_URL/edge/certificates/enroll")"
 unset CERTIFICATE_TOKEN CERTIFICATE_PAYLOAD RESPONSE BOOTSTRAP_TOKEN MNM_BOOTSTRAP_TOKEN
 
