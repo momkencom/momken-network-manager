@@ -5,6 +5,9 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/pem"
+	"os"
+	"path/filepath"
 	"math/big"
 	"net/url"
 	"testing"
@@ -52,3 +55,38 @@ func TestVerifyConnectorIdentityRequiresCNAndSPIFFEURI(t *testing.T) {
 	if err := verifyConnectorCertificate(&expired, "c-123"); err == nil { t.Fatal("expired connector certificate accepted") }
 }
 
+func TestTLSConfigRequiresClientCertificateSignedByConfiguredCA(t *testing.T) {
+ now := time.Now()
+ caKey, err := rsa.GenerateKey(rand.Reader, 2048)
+ if err != nil { t.Fatal(err) }
+ caTemplate := &x509.Certificate{SerialNumber:big.NewInt(10), Subject:pkix.Name{CommonName:"MNM Test CA"}, NotBefore:now.Add(-time.Minute), NotAfter:now.Add(time.Hour), IsCA:true, BasicConstraintsValid:true, KeyUsage:x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
+ caDER, err := x509.CreateCertificate(rand.Reader, caTemplate, caTemplate, &caKey.PublicKey, caKey)
+ if err != nil { t.Fatal(err) }
+ caCert, err := x509.ParseCertificate(caDER)
+ if err != nil { t.Fatal(err) }
+
+ clientKey, err := rsa.GenerateKey(rand.Reader, 2048)
+ if err != nil { t.Fatal(err) }
+ spiffe, _ := url.Parse("spiffe://mnm/connectors/c-123")
+ clientTemplate := &x509.Certificate{SerialNumber:big.NewInt(11), Subject:pkix.Name{CommonName:"c-123"}, URIs:[]*url.URL{spiffe}, NotBefore:now.Add(-time.Minute), NotAfter:now.Add(time.Hour), KeyUsage:x509.KeyUsageDigitalSignature, ExtKeyUsage:[]x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}
+ clientDER, err := x509.CreateCertificate(rand.Reader, clientTemplate, caCert, &clientKey.PublicKey, caKey)
+ if err != nil { t.Fatal(err) }
+ dir := t.TempDir()
+ caPath, certPath, keyPath := filepath.Join(dir,"ca.pem"), filepath.Join(dir,"client.pem"), filepath.Join(dir,"client-key.pem")
+ write := func(path string, block *pem.Block) { t.Helper(); if err := os.WriteFile(path,pem.EncodeToMemory(block),0600); err != nil { t.Fatal(err) } }
+ write(caPath,&pem.Block{Type:"CERTIFICATE",Bytes:caDER})
+ write(certPath,&pem.Block{Type:"CERTIFICATE",Bytes:clientDER})
+ keyDER := x509.MarshalPKCS1PrivateKey(clientKey)
+ write(keyPath,&pem.Block{Type:"RSA PRIVATE KEY",Bytes:keyDER})
+ config := Config{BrokerURL:"mqtts://broker.example:8883",ConnectorID:"c-123",CAFile:caPath,CertFile:certPath,KeyFile:keyPath}
+ if _, err := tlsConfig(config); err != nil { t.Fatalf("trusted client certificate rejected: %v",err) }
+
+ rogueKey, err := rsa.GenerateKey(rand.Reader,2048)
+ if err != nil { t.Fatal(err) }
+ rogueDER, err := x509.CreateCertificate(rand.Reader,&x509.Certificate{SerialNumber:big.NewInt(12),Subject:pkix.Name{CommonName:"Rogue CA"},NotBefore:now.Add(-time.Minute),NotAfter:now.Add(time.Hour),IsCA:true,BasicConstraintsValid:true,KeyUsage:x509.KeyUsageCertSign},&x509.Certificate{SerialNumber:big.NewInt(12),Subject:pkix.Name{CommonName:"Rogue CA"},NotBefore:now.Add(-time.Minute),NotAfter:now.Add(time.Hour),IsCA:true,BasicConstraintsValid:true,KeyUsage:x509.KeyUsageCertSign},&rogueKey.PublicKey,rogueKey)
+ if err != nil { t.Fatal(err) }
+ roguePath := filepath.Join(dir,"rogue-ca.pem")
+ write(roguePath,&pem.Block{Type:"CERTIFICATE",Bytes:rogueDER})
+ config.CAFile = roguePath
+ if _, err := tlsConfig(config); err == nil { t.Fatal("client certificate signed by an untrusted CA was accepted") }
+}
