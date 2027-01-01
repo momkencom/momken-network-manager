@@ -150,7 +150,10 @@ export class EdgeService {
     const mount = process.env.MNM_VAULT_PKI_MOUNT ?? "pki";
     const role = process.env.MNM_VAULT_PKI_ROLE ?? "mnm-connectors";
     const brokerUrl = process.env.MNM_MQTT_BROKER_URL;
-    if (!vaultAddress || vaultAddress.protocol !== "https:" || !vaultToken || !brokerUrl ||
+    let broker: URL | null = null;
+    try { if (brokerUrl) broker = new URL(brokerUrl); } catch { /* invalid broker URL */ }
+    if (!vaultAddress || vaultAddress.protocol !== "https:" || !vaultToken || !broker ||
+        broker.protocol !== "mqtts:" || !broker.hostname || !broker.port ||
         !/^[a-zA-Z0-9_-]+$/.test(mount) || !/^[a-zA-Z0-9_-]+$/.test(role)) {
       throw new ServiceUnavailableException("Connector certificate authority is not configured");
     }
@@ -195,7 +198,7 @@ export class EdgeService {
     const expectedUri = `spiffe://mnm/connectors/${connector.id}`;
     if (!issued.subject.includes(`CN=${connector.id}`) ||
         !issued.subjectAltName?.includes(`URI:${expectedUri}`) ||
-        Date.parse(issued.validTo) <= Date.now()) {
+        Date.parse(issued.validFrom) > Date.now() || Date.parse(issued.validTo) <= Date.now()) {
       throw new ServiceUnavailableException("Issued certificate identity or validity does not match the connector");
     }
 
@@ -229,7 +232,7 @@ export class EdgeService {
       certificate: certificatePem,
       issuingCa,
       caChain,
-      mqttBrokerUrl: brokerUrl,
+      mqttBrokerUrl: broker.toString(),
       mqttServerCa: process.env.MNM_MQTT_SERVER_CA_PEM_BASE64 ? Buffer.from(process.env.MNM_MQTT_SERVER_CA_PEM_BASE64, "base64").toString("utf8") : "",
       agentVersion: connector.agentVersion
     };
