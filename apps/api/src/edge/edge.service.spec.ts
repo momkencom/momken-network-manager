@@ -280,6 +280,50 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     }
   });
 
+  it("allows only one concurrent certificate request to reach Vault", async () => {
+    const previous = {
+      address: process.env.MNM_VAULT_ADDR,
+      token: process.env.MNM_VAULT_TOKEN,
+      broker: process.env.MNM_MQTT_BROKER_URL,
+      rootCa: process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64
+    };
+    process.env.MNM_VAULT_ADDR = "https://vault.example.test";
+    process.env.MNM_VAULT_TOKEN = "test-only-token";
+    process.env.MNM_MQTT_BROKER_URL = "mqtts://broker.example.test:8883";
+    const testPki = createTestPki();
+    process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64 = testPki.rootCaBase64;
+    tokens.findOneBy.mockResolvedValue({
+      id: "token-1", userId, connectorId,
+      certificateTokenHash: createHash("sha256").update("b".repeat(48)).digest("hex"),
+      certificateTokenConsumedAt: null,
+      certificateTokenExpiresAt: new Date(Date.now() + 60000)
+    });
+    connectors.findOneBy.mockResolvedValue({ id: connectorId, userId, status: "awaiting_certificate" });
+    let claims = 0;
+    dataSource.transaction.mockImplementation(async (callback: any) => callback({
+      createQueryBuilder: () => ({
+        update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: ++claims === 1 ? 1 : 0 }) }) }) })
+      })
+    }));
+    const fetchSpy = jest.spyOn(global, "fetch").mockRejectedValue(new Error("Vault unavailable"));
+    try {
+      const results = await Promise.allSettled([
+        service.issueConnectorCertificate({ certificateToken: "b".repeat(48), csr: testPki.csr }),
+        service.issueConnectorCertificate({ certificateToken: "b".repeat(48), csr: testPki.csr })
+      ]);
+      expect(claims).toBe(2);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(results.filter(result => result.status === "rejected")).toHaveLength(2);
+      expect(results.some(result => result.status === "rejected" && result.reason instanceof UnauthorizedException)).toBe(true);
+    } finally {
+      fetchSpy.mockRestore();
+      if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
+      if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
+      if (previous.broker) process.env.MNM_MQTT_BROKER_URL = previous.broker; else delete process.env.MNM_MQTT_BROKER_URL;
+      if (previous.rootCa) process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64 = previous.rootCa; else delete process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64;
+    }
+  });
+
   it("rejects a replayed certificate challenge before calling Vault", async () => {
     const previous = {
       address: process.env.MNM_VAULT_ADDR,
