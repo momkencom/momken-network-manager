@@ -8,7 +8,7 @@ describe("TelemetryService user ownership", () => {
   let service: TelemetryService;
 
   beforeEach(() => {
-    connectors = { findOneBy: jest.fn() };
+    connectors = { findOneBy: jest.fn(), save: jest.fn(async value => value) };
     devices = { findOneBy: jest.fn(), save: jest.fn(async value => value) };
     samples = {
       create: jest.fn(value => value),
@@ -65,6 +65,39 @@ describe("TelemetryService user ownership", () => {
     devices.findOneBy.mockResolvedValue(null);
     await expect(service.ingest("connector-a", envelope)).rejects.toThrow(/not assigned/);
     expect(samples.create).not.toHaveBeenCalled();
+  });
+
+  it("marks a certificate-issued connector active only after a fresh authenticated heartbeat", async () => {
+    const connector = {
+      id: "connector-a", userId: ownerId, status: "certificate_issued",
+      certificateIssuedAt: new Date(Date.now() - 60_000), lastHeartbeatAt: null
+    };
+    connectors.findOneBy.mockResolvedValue(connector);
+    const heartbeatAt = new Date();
+    await service.markConnectorHeartbeat("connector-a", heartbeatAt);
+    expect(connectors.findOneBy).toHaveBeenCalledWith({ id: "connector-a" });
+    expect(connectors.save).toHaveBeenCalledWith(expect.objectContaining({
+      status: "active", lastHeartbeatAt: heartbeatAt
+    }));
+  });
+
+  it("never reactivates a revoked connector from a heartbeat", async () => {
+    connectors.findOneBy.mockResolvedValue({
+      id: "connector-a", userId: ownerId, status: "revoked",
+      certificateIssuedAt: new Date(), lastHeartbeatAt: null
+    });
+    await expect(service.markConnectorHeartbeat("connector-a", new Date())).rejects.toThrow(/not eligible/);
+    expect(connectors.save).not.toHaveBeenCalled();
+  });
+
+  it("rejects replayed or out-of-order connector heartbeats", async () => {
+    const previous = new Date(Date.now() - 1000);
+    connectors.findOneBy.mockResolvedValue({
+      id: "connector-a", userId: ownerId, status: "active",
+      certificateIssuedAt: new Date(Date.now() - 60_000), lastHeartbeatAt: previous
+    });
+    await expect(service.markConnectorHeartbeat("connector-a", previous)).rejects.toThrow(/stale/);
+    expect(connectors.save).not.toHaveBeenCalled();
   });
 
   it("scopes telemetry history by the authenticated user", async () => {
