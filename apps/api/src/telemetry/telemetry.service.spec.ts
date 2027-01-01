@@ -62,6 +62,16 @@ describe("TelemetryService user ownership", () => {
     expect(devices.save).toHaveBeenCalledWith(expect.objectContaining({ status: "online" }));
   });
 
+  it("rejects device telemetry when the connector heartbeat is stale", async () => {
+    connectors.findOneBy.mockResolvedValue({
+      id: "connector-a", userId: ownerId, siteId: "site-a", status: "active",
+      certificateExpiresAt: new Date(Date.now() + 60_000),
+      lastHeartbeatAt: new Date(Date.now() - 120_000)
+    });
+    await expect(service.ingest("connector-a", envelope)).rejects.toThrow(/heartbeat is stale/);
+    expect(devices.findOneBy).not.toHaveBeenCalled();
+  });
+
   it("rejects connectors without a persisted owner", async () => {
     connectors.findOneBy.mockResolvedValue({ id: "connector-a", userId: null, siteId: "site-a", status: "active" });
     await expect(service.ingest("connector-a", envelope)).rejects.toThrow(/owning user/);
