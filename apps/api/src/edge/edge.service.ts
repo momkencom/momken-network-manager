@@ -3,7 +3,7 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { validateConnectorCsr, validateIssuedConnectorCertificate } from "./certificate-validation";
+import { validateConnectorCsr, validateIssuedConnectorCertificate, validateTrustRootPem } from "./certificate-validation";
 import { DataSource, Repository } from "typeorm";
 import { AuditEvent, ConnectorEnrollmentToken, EdgeConnector, Site } from "../database/entities";
 import type { AuthenticatedUser } from "../auth/auth.decorators";

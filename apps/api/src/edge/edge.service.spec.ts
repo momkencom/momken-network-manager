@@ -1,6 +1,28 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ConflictException, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { EdgeService } from "./edge.service";
+
+function createTestPki(): { csr: string; rootCaBase64: string } {
+  const directory = mkdtempSync(join(tmpdir(), "mnm-edge-pki-"));
+  try {
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes",
+      "-keyout", join(directory, "root.key"), "-out", join(directory, "root.crt"),
+      "-days", "2", "-subj", "/CN=MNM Edge Test Root",
+      "-addext", "basicConstraints=critical,CA:TRUE",
+      "-addext", "keyUsage=critical,keyCertSign,cRLSign"], { stdio: "pipe" });
+    execFileSync("openssl", ["req", "-newkey", "rsa:2048", "-nodes",
+      "-keyout", join(directory, "connector.key"), "-out", join(directory, "request.csr"),
+      "-subj", "/CN=test"], { stdio: "pipe" });
+    const root = readFileSync(join(directory, "root.crt"), "utf8");
+    return { csr: readFileSync(join(directory, "request.csr"), "utf8"), rootCaBase64: Buffer.from(root).toString("base64") };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
 
 describe("EdgeService user-owned enrollment lifecycle", () => {
   const userId = "user-1";
@@ -215,11 +237,14 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     const previous = {
       address: process.env.MNM_VAULT_ADDR,
       token: process.env.MNM_VAULT_TOKEN,
-      broker: process.env.MNM_MQTT_BROKER_URL
+      broker: process.env.MNM_MQTT_BROKER_URL,
+      rootCa: process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64
     };
     process.env.MNM_VAULT_ADDR = "https://vault.example.test";
     process.env.MNM_VAULT_TOKEN = "test-only-token";
     process.env.MNM_MQTT_BROKER_URL = "mqtts://broker.example.test:8883";
+    const testPki = createTestPki();
+    process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64 = testPki.rootCaBase64;
     const challenge = {
       id: "token-1", userId, connectorId, certificateTokenHash: createHash("sha256").update("b".repeat(48)).digest("hex"),
       certificateTokenConsumedAt: null, certificateTokenExpiresAt: new Date(Date.now() + 60000)
@@ -242,7 +267,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     try {
       await expect(service.issueConnectorCertificate({
         certificateToken: "b".repeat(48),
-        csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
+        csr: testPki.csr
       })).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(order).toEqual(["claim", "vault"]);
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
@@ -251,6 +276,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
       if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
       if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
       if (previous.broker) process.env.MNM_MQTT_BROKER_URL = previous.broker; else delete process.env.MNM_MQTT_BROKER_URL;
+      if (previous.rootCa) process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64 = previous.rootCa; else delete process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64;
     }
   });
 
@@ -258,11 +284,14 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     const previous = {
       address: process.env.MNM_VAULT_ADDR,
       token: process.env.MNM_VAULT_TOKEN,
-      broker: process.env.MNM_MQTT_BROKER_URL
+      broker: process.env.MNM_MQTT_BROKER_URL,
+      rootCa: process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64
     };
     process.env.MNM_VAULT_ADDR = "https://vault.example.test";
     process.env.MNM_VAULT_TOKEN = "test-only-token";
     process.env.MNM_MQTT_BROKER_URL = "mqtts://broker.example.test:8883";
+    const testPki = createTestPki();
+    process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64 = testPki.rootCaBase64;
     tokens.findOneBy.mockResolvedValue({
       id: "token-1", userId, connectorId, certificateTokenConsumedAt: null,
       certificateTokenExpiresAt: new Date(Date.now() + 60000)
@@ -277,7 +306,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     try {
       await expect(service.issueConnectorCertificate({
         certificateToken: "b".repeat(48),
-        csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
+        csr: testPki.csr
       })).rejects.toBeInstanceOf(UnauthorizedException);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
@@ -285,6 +314,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
       if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
       if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
       if (previous.broker) process.env.MNM_MQTT_BROKER_URL = previous.broker; else delete process.env.MNM_MQTT_BROKER_URL;
+      if (previous.rootCa) process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64 = previous.rootCa; else delete process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64;
     }
   });
 
@@ -318,7 +348,8 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     const previous = {
       address: process.env.MNM_VAULT_ADDR,
       token: process.env.MNM_VAULT_TOKEN,
-      broker: process.env.MNM_MQTT_BROKER_URL
+      broker: process.env.MNM_MQTT_BROKER_URL,
+      rootCa: process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64
     };
     delete process.env.MNM_VAULT_ADDR;
     delete process.env.MNM_VAULT_TOKEN;
@@ -338,6 +369,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
       if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
       if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
       if (previous.broker) process.env.MNM_MQTT_BROKER_URL = previous.broker; else delete process.env.MNM_MQTT_BROKER_URL;
+      if (previous.rootCa) process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64 = previous.rootCa; else delete process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64;
     }
   });
 
