@@ -23,14 +23,17 @@ export function ConnectorsPage() {
   const [siteId, setSiteId] = useState('')
   const [kind, setKind] = useState('linux_go')
   const [token, setToken] = useState('')
+  const [tokenExpiresIn, setTokenExpiresIn] = useState(0)
+  const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`).replace(/\\/$/, '')
+  const installCommand = `curl -fsSLo /tmp/mnm-connector-install.sh https://raw.githubusercontent.com/momkencom/momken-network-manager/feature/mnm-clients-users-implementation/scripts/install-connector.sh && sudo bash /tmp/mnm-connector-install.sh --api-url '${apiBaseUrl}'`
   const [search, setSearch] = useState('')
   const sites = useQuery({ queryKey: ['sites'], queryFn: () => apiRequest<Site[]>('/sites') })
   const query = useQuery({ queryKey: ['connectors'], queryFn: () => apiRequest<Connector[]>('/edge/connectors') })
   const rows = useMemo(() => (query.data ?? []).filter((item) => `${item.name} ${item.kind} ${sites.data?.find((site) => site.id === item.siteId)?.name ?? ''}`.toLowerCase().includes(search.toLowerCase())), [query.data, sites.data, search])
   const create = useMutation({
-    mutationFn: () => apiRequest<{ connector: Connector; bootstrapToken: string }>('/sites/connectors', { method: 'POST', body: JSON.stringify({ name: name.trim(), siteId, kind }) }),
+    mutationFn: () => apiRequest<{ connector: Connector; bootstrapToken: string; expiresInSeconds: number }>('/sites/connectors', { method: 'POST', body: JSON.stringify({ name: name.trim(), siteId, kind }) }),
     onSuccess: async (result) => {
-      setOpen(false); setName(''); setSiteId(''); setKind('linux_go'); setToken(result.bootstrapToken); setTokenOpen(true)
+      setOpen(false); setName(''); setSiteId(''); setKind('linux_go'); setToken(result.bootstrapToken); setTokenExpiresIn(result.expiresInSeconds); setTokenOpen(true)
       await client.invalidateQueries({ queryKey: ['connectors'] })
       toast.success('تم إنشاء الموصل. انسخ رمز التسجيل الآن.')
     },
@@ -82,8 +85,15 @@ export function ConnectorsPage() {
         <DialogFooter><Button variant='outline' onClick={() => setOpen(false)}>إلغاء</Button><Button type='submit' form='create-connector-form' disabled={create.isPending || !sites.data?.length || !name.trim() || !siteId}>{create.isPending ? 'جارٍ التسجيل...' : 'إنشاء رمز التسجيل'}</Button></DialogFooter>
       </DialogContent></Dialog>
 
-      <Dialog open={tokenOpen} onOpenChange={(value) => { setTokenOpen(value); if (!value) setToken('') }}><DialogContent><DialogHeader><DialogTitle className='flex items-center gap-2'><KeyRound className='size-5 text-primary' /> رمز التسجيل</DialogTitle><DialogDescription>انسخ الرمز الآن واحفظه في بيئة الموصل. لن تتمكن من عرضه مرة أخرى.</DialogDescription></DialogHeader>
+      <Dialog open={tokenOpen} onOpenChange={(value) => { setTokenOpen(value); if (!value) setToken('') }}><DialogContent><DialogHeader><DialogTitle className='flex items-center gap-2'><KeyRound className='size-5 text-primary' /> رمز التسجيل</DialogTitle><DialogDescription>انسخ الرمز الآن؛ سيُستخدم مرة واحدة أثناء تثبيت الوكيل، ولن تتمكن من عرضه مجدداً. صلاحية الرمز {Math.ceil(tokenExpiresIn / 60)} دقيقة.</DialogDescription></DialogHeader>
         <div className='rounded-lg border bg-muted/50 p-3'><code dir='ltr' className='block break-all text-sm'>{token}</code></div>
+        <div className='grid gap-2 rounded-lg border p-3'>
+          <p className='text-sm font-medium'>تثبيت الوكيل على Linux (amd64 / arm64)</p>
+          <p className='text-xs leading-6 text-muted-foreground'>نفّذ الأمر على خادم Linux الذي سيستضيف الموصل. سيطلب منك المثبّت رمز التسجيل دون إظهاره أثناء الكتابة، ثم يتحقق من SHA-256 للحزمة قبل تثبيتها.</p>
+          <code dir='ltr' className='block max-h-28 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-2 text-xs'>{installCommand}</code>
+          <Button type='button' variant='outline' onClick={() => void copyInstallCommand()}><Copy className='me-2 size-4' /> نسخ أمر التثبيت</Button>
+          <p className='text-xs text-amber-700 dark:text-amber-400'>بعد التسجيل ستظهر الحالة «بانتظار الشهادة». لن يبدأ اتصال MQTT الموثوق حتى إصدار شهادة العميل وتكوينها؛ لا تعتبر الموصل جاهزاً للإنتاج قبل ذلك.</p>
+        </div>
         <DialogFooter><Button variant='outline' onClick={() => setTokenOpen(false)}>إغلاق</Button><Button onClick={() => void copyToken()}><Copy className='me-2 size-4' /> نسخ الرمز</Button></DialogFooter>
       </DialogContent></Dialog>
 
