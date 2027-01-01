@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { connect, type MqttClient } from "mqtt";
 import { TelemetryService, type TelemetryEnvelope } from "./telemetry.service";
 
-const DEVICE_TOPIC = /^mnm\\/connectors\\/([0-9a-fA-F-]{36})\\/telemetry\\/device$/;
-const HEARTBEAT_TOPIC = /^mnm\\/connectors\\/([0-9a-fA-F-]{36})\\/telemetry\\/heartbeat$/;
+const DEVICE_TOPIC = /^mnm\/connectors\/([0-9a-fA-F-]{36})\/telemetry\/device$/;
+const HEARTBEAT_TOPIC = /^mnm\/connectors\/([0-9a-fA-F-]{36})\/telemetry\/heartbeat$/;
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
 const MAX_CLOCK_SKEW_MS = 5 * 60_000;
 
