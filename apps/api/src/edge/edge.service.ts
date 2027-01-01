@@ -2,7 +2,8 @@ import {
   ConflictException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { createHash, randomBytes, randomUUID, X509Certificate } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { validateConnectorCsr, validateIssuedConnectorCertificate, validateTrustRootPem } from "./certificate-validation";
 import { DataSource, Repository } from "typeorm";
 import { AuditEvent, ConnectorEnrollmentToken, EdgeConnector, Site } from "../database/entities";
 import type { AuthenticatedUser } from "../auth/auth.decorators";
@@ -167,6 +168,23 @@ export class EdgeService {
       throw new ServiceUnavailableException("Connector certificate authority is not configured");
     }
 
+    const rootCaBase64 = process.env.MNM_VAULT_PKI_ROOT_CA_PEM_BASE64;
+    if (!rootCaBase64) {
+      throw new ServiceUnavailableException("Connector certificate trust root is not configured");
+    }
+    const rootCaPem = Buffer.from(rootCaBase64, "base64").toString("utf8");
+    try {
+      validateTrustRootPem(rootCaPem);
+    } catch {
+      throw new ServiceUnavailableException("Configured connector certificate trust root is invalid");
+    }
+    let csrPublicKeyDerBase64: string;
+    try {
+      csrPublicKeyDerBase64 = await validateConnectorCsr(input.csr);
+    } catch {
+      throw new UnauthorizedException("Invalid PKCS#10 certificate signing request");
+    }
+
     // Claim the exact challenge before contacting the CA. This makes concurrent
     // submissions and replay attempts fail before a second certificate can be signed.
     const claim = await this.dataSource.transaction(async manager => manager.createQueryBuilder()
@@ -210,17 +228,18 @@ export class EdgeService {
       throw new ServiceUnavailableException("Certificate authority returned an incomplete certificate chain");
     }
 
-    let issued: X509Certificate;
+    let issued;
     try {
-      issued = new X509Certificate(certificatePem);
+      issued = await validateIssuedConnectorCertificate({
+        csrPublicKeyDerBase64,
+        certificatePem,
+        issuingCaPem: issuingCa,
+        caChainPem: caChain,
+        rootCaPem,
+        connectorId: connector.id
+      });
     } catch {
-      throw new ServiceUnavailableException("Certificate authority returned an invalid certificate");
-    }
-    const expectedUri = `spiffe://mnm/connectors/${connector.id}`;
-    if (!issued.subject.includes(`CN=${connector.id}`) ||
-        !issued.subjectAltName?.includes(`URI:${expectedUri}`) ||
-        Date.parse(issued.validFrom) > Date.now() || Date.parse(issued.validTo) <= Date.now()) {
-      throw new ServiceUnavailableException("Issued certificate identity or validity does not match the connector");
+      throw new ServiceUnavailableException("Certificate authority returned a certificate that failed identity, key, usage, or trust-chain validation");
     }
 
     await this.dataSource.transaction(async manager => {
