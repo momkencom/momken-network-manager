@@ -1,12 +1,12 @@
 import {
-  ConflictException, Injectable, NotFoundException, UnauthorizedException
+  ConflictException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, X509Certificate } from "node:crypto";
 import { DataSource, Repository } from "typeorm";
 import { AuditEvent, ConnectorEnrollmentToken, EdgeConnector, Site } from "../database/entities";
 import type { AuthenticatedUser } from "../auth/auth.decorators";
-import type { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto, UpdateSiteDto } from "./edge.dto";
+import type { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto, IssueConnectorCertificateDto, UpdateSiteDto } from "./edge.dto";
 
 const hashToken = (token: string): string => createHash("sha256").update(token, "utf8").digest("hex");
 
@@ -93,7 +93,7 @@ export class EdgeService {
       throw new UnauthorizedException("Invalid, expired, or already used enrollment token");
     }
 
-    const result = await this.dataSource.transaction(async manager => {
+    const certificateToken = randomBytes(32).toString("base64url");\n    const certificateTokenExpiresAt = new Date(Date.now() + 10 * 60 * 1000);\n    const result = await this.dataSource.transaction(async manager => {
       const claim = await manager.createQueryBuilder()
         .update(ConnectorEnrollmentToken)
         .set({ consumedAt: new Date() })
@@ -121,6 +121,105 @@ export class EdgeService {
       status: result.status,
       nextStep: "certificate_enrollment_required",
       message: "Bootstrap accepted. This connector is not yet trusted for MQTT access."
+    };
+  }
+
+  async issueConnectorCertificate(input: IssueConnectorCertificateDto) {
+    const token = await this.tokens.findOneBy({ certificateTokenHash: hashToken(input.certificateToken) });
+    if (!token || token.certificateTokenConsumedAt || !token.certificateTokenExpiresAt ||
+        token.certificateTokenExpiresAt.getTime() <= Date.now()) {
+      throw new UnauthorizedException("Invalid, expired, or already used certificate enrollment token");
+    }
+
+    const connector = await this.connectors.findOneBy({ id: token.connectorId, userId: token.userId });
+    if (!connector || connector.status !== "awaiting_certificate") {
+      throw new ConflictException("Connector is not awaiting a certificate");
+    }
+
+    const vaultAddress = process.env.MNM_VAULT_ADDR?.replace(/\\/$/, "");
+    const vaultToken = process.env.MNM_VAULT_TOKEN;
+    const mount = process.env.MNM_VAULT_PKI_MOUNT ?? "pki";
+    const role = process.env.MNM_VAULT_PKI_ROLE ?? "mnm-connectors";
+    const brokerUrl = process.env.MNM_MQTT_BROKER_URL;
+    if (!vaultAddress || !vaultToken || !brokerUrl || !/^https:\\/\\//.test(vaultAddress) ||
+        !/^[a-zA-Z0-9_-]+$/.test(mount) || !/^[a-zA-Z0-9_-]+$/.test(role)) {
+      throw new ServiceUnavailableException("Connector certificate authority is not configured");
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`${vaultAddress}/v1/${mount}/sign/${role}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Vault-Token": vaultToken },
+        body: JSON.stringify({
+          csr: input.csr,
+          common_name: connector.id,
+          uri_sans: `spiffe://mnm/connectors/${connector.id}`,
+          ttl: process.env.MNM_CONNECTOR_CERT_TTL ?? "8760h",
+          format: "pem"
+        }),
+        signal: AbortSignal.timeout(10_000)
+      });
+    } catch {
+      throw new ServiceUnavailableException("Certificate authority request failed");
+    }
+    if (!response.ok) {
+      throw new ServiceUnavailableException("Certificate authority rejected the signing request");
+    }
+
+    const vaultResult = await response.json() as {
+      data?: { certificate?: string; issuing_ca?: string; ca_chain?: string[] };
+    };
+    const certificatePem = vaultResult.data?.certificate;
+    const issuingCa = vaultResult.data?.issuing_ca;
+    const caChain = vaultResult.data?.ca_chain ?? [];
+    if (!certificatePem || !issuingCa) {
+      throw new ServiceUnavailableException("Certificate authority returned an incomplete certificate chain");
+    }
+
+    let issued: X509Certificate;
+    try {
+      issued = new X509Certificate(certificatePem);
+    } catch {
+      throw new ServiceUnavailableException("Certificate authority returned an invalid certificate");
+    }
+    const expectedUri = `spiffe://mnm/connectors/${connector.id}`;
+    if (!issued.subject.includes(`CN=${connector.id}`) ||
+        !issued.subjectAltName?.includes(`URI:${expectedUri}`) ||
+        Date.parse(issued.validTo) <= Date.now()) {
+      throw new ServiceUnavailableException("Issued certificate identity or validity does not match the connector");
+    }
+
+    await this.dataSource.transaction(async manager => {
+      const claim = await manager.createQueryBuilder()
+        .update(ConnectorEnrollmentToken)
+        .set({ certificateTokenConsumedAt: new Date() })
+        .where("id = :id AND certificate_token_consumed_at IS NULL AND certificate_token_expires_at > :now",
+          { id: token.id, now: new Date() })
+        .execute();
+      if (claim.affected !== 1) throw new UnauthorizedException("Certificate enrollment token has already been used");
+      const repository = manager.getRepository(EdgeConnector);
+      const current = await repository.findOneBy({ id: connector.id, userId: token.userId });
+      if (!current || current.status !== "awaiting_certificate") {
+        throw new ConflictException("Connector is no longer awaiting a certificate");
+      }
+      current.certificateSerialNumber = issued.serialNumber;
+      current.certificateIssuedAt = new Date();
+      current.certificateExpiresAt = new Date(issued.validTo);
+      await repository.save(current);
+      await manager.getRepository(AuditEvent).save(manager.getRepository(AuditEvent).create({
+        id: randomUUID(), tenantId: null, userId: token.userId, actorUserId: null,
+        action: "connector.certificate_issued", ipAddress: null
+      }));
+    });
+
+    return {
+      connectorId: connector.id,
+      status: "awaiting_certificate",
+      certificate: certificatePem,
+      issuingCa,
+      caChain,
+      mqttBrokerUrl: brokerUrl
     };
   }
 
