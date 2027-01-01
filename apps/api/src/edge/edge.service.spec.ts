@@ -245,7 +245,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
         csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
       })).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(order).toEqual(["claim", "vault"]);
-      expect(challenge.certificateTokenConsumedAt).toBeNull();
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
     } finally {
       fetchSpy.mockRestore();
       if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
@@ -286,6 +286,22 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
       if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
       if (previous.broker) process.env.MNM_MQTT_BROKER_URL = previous.broker; else delete process.env.MNM_MQTT_BROKER_URL;
     }
+  });
+
+  it("reissues a certificate challenge only for an owned connector awaiting its first certificate", async () => {
+    connectors.findOneBy.mockResolvedValue({ id: connectorId, userId, status: "awaiting_certificate" });
+    const token = {
+      id: "token-1", connectorId, userId, consumedAt: new Date(),
+      certificateTokenConsumedAt: new Date(Date.now() - 31_000)
+    };
+    tokens.findOneBy.mockResolvedValue(token);
+    const result = await service.reissueCertificateChallenge(user, connectorId);
+    expect(result.connectorId).toBe(connectorId);
+    expect(result.certificateToken).toHaveLength(43);
+    expect(result.certificateTokenExpiresInSeconds).toBe(600);
+    expect(token.certificateTokenHash).toEqual(expect.any(String));
+    expect(token.certificateTokenConsumedAt).toBeNull();
+    expect(tokens.save).toHaveBeenCalledWith(token);
   });
 
   it("rejects an invalid certificate enrollment token before contacting the CA", async () => {
