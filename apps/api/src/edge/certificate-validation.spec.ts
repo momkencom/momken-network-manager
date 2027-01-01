@@ -54,7 +54,7 @@ describe("connector certificate validation", () => {
       "keyUsage=critical,digitalSignature",
       "extendedKeyUsage=clientAuth",
       \`subjectAltName=URI:spiffe://mnm/connectors/\${connectorId}\`
-    ].join("\\n");
+    ].join("\n");
     validLeaf = sign("valid.crt", extensions);
     wrongSanLeaf = sign("wrong-san.crt", extensions.replace(connectorId, "another-connector"));
     serverAuthLeaf = sign("server-auth.crt", extensions.replace("clientAuth", "serverAuth"));
@@ -83,7 +83,7 @@ describe("connector certificate validation", () => {
   });
 
   it("rejects malformed or self-signature-invalid PKCS#10 requests", async () => {
-    await expect(validateConnectorCsr("-----BEGIN CERTIFICATE REQUEST-----\\ninvalid\\n-----END CERTIFICATE REQUEST-----"))
+    await expect(validateConnectorCsr("-----BEGIN CERTIFICATE REQUEST-----\ninvalid\n-----END CERTIFICATE REQUEST-----"))
       .rejects.toThrow();
   });
 
