@@ -82,9 +82,9 @@ func topic(connectorID, suffix string) (string, error) {
 
 func tlsConfig(c Config) (*tls.Config, error) {
 	pem, err := os.ReadFile(c.CAFile)
-	if err != nil { return nil, fmt.Errorf("read broker CA: %w", err) }
+	if err != nil { return nil, fmt.Errorf("read connector issuer CA: %w", err) }
 	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(pem) { return nil, errors.New("broker CA file contains no valid certificates") }
+	if !roots.AppendCertsFromPEM(pem) { return nil, errors.New("connector issuer CA file contains no valid certificates") }
 	cert, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
 	if err != nil { return nil, fmt.Errorf("load connector certificate: %w", err) }
 	leaf, err := x509.ParseCertificate(cert.Certificate[0])
