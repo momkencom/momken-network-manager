@@ -263,6 +263,9 @@ export class EdgeService {
     if (!token || !token.consumedAt) {
       throw new ConflictException("Connector enrollment has not been completed");
     }
+    if (token.certificateTokenConsumedAt && Date.now() - token.certificateTokenConsumedAt.getTime() < 30_000) {
+      throw new ConflictException("Certificate issuance may still be in progress; retry challenge recovery after 30 seconds");
+    }
 
     const certificateToken = randomBytes(32).toString("base64url");
     token.certificateTokenHash = hashToken(certificateToken);
