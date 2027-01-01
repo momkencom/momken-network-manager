@@ -6,7 +6,7 @@ describe("DevicesService user ownership", () => {
   let devices: any, sites: any, connectors: any, audit: any, service: DevicesService;
 
   beforeEach(() => {
-    devices = { find: jest.fn(), create: jest.fn(value => value), save: jest.fn(async value => value) };
+    devices = { find: jest.fn(), findOneBy: jest.fn(), create: jest.fn(value => value), save: jest.fn(async value => value) };
     sites = { findOneBy: jest.fn() };
     connectors = { findOneBy: jest.fn() };
     audit = { create: jest.fn(value => value), save: jest.fn(async value => value) };
@@ -49,6 +49,22 @@ describe("DevicesService user ownership", () => {
     expect(connectors.findOneBy).toHaveBeenCalledWith({
       id: "foreign", userId: "user-a", siteId: "site-a", status: "active"
     });
+  });
+
+  it("updates only editable metadata on a device owned by the authenticated user", async () => {
+    const device = { id: "device-a", userId: "user-a", name: "Old name", model: null, firmwareVersion: null, managementProtocol: "manual", managementAddress: null };
+    devices.findOneBy.mockResolvedValue(device);
+    const updated = await service.update(user, "device-a", { name: " New name ", model: " AX3000 " });
+    expect(devices.findOneBy).toHaveBeenCalledWith({ id: "device-a", userId: "user-a" });
+    expect(updated.name).toBe("New name");
+    expect(updated.model).toBe("AX3000");
+    expect(audit.save).toHaveBeenCalledWith(expect.objectContaining({ action: "device.updated", userId: "user-a" }));
+  });
+
+  it("does not update a device owned by another user", async () => {
+    devices.findOneBy.mockResolvedValue(null);
+    await expect(service.update(user, "foreign-device", { name: "Hijack" })).rejects.toBeInstanceOf(NotFoundException);
+    expect(devices.save).not.toHaveBeenCalled();
   });
 
   it("creates devices with direct user ownership and no tenant", async () => {
