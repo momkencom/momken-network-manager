@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Repository } from "typeorm";
 import { AuditEvent, EdgeConnector, NetworkDevice, Site } from "../database/entities";
 import type { AuthenticatedUser } from "../auth/auth.decorators";
-import type { CreateDeviceDto } from "./devices.dto";
+import type { CreateDeviceDto, UpdateDeviceDto } from "./devices.dto";
 @Injectable()
 export class DevicesService {
  constructor(
@@ -32,4 +32,17 @@ export class DevicesService {
   await this.audit.save(this.audit.create({id:randomUUID(),tenantId:null,userId:user.userId,actorUserId:user.userId,action:"device.created",ipAddress:null}));
   return saved;
  }
+ async update(user:AuthenticatedUser,id:string,input:UpdateDeviceDto){
+  const device=await this.devices.findOneBy({id,userId:user.userId});
+  if(!device)throw new NotFoundException("Device not found");
+  if(input.name!==undefined)device.name=input.name.trim();
+  if(input.model!==undefined)device.model=input.model?.trim()||null;
+  if(input.firmwareVersion!==undefined)device.firmwareVersion=input.firmwareVersion?.trim()||null;
+  if(input.managementProtocol!==undefined)device.managementProtocol=input.managementProtocol;
+  if(input.managementAddress!==undefined)device.managementAddress=input.managementAddress?.trim()||null;
+  const saved=await this.devices.save(device);
+  await this.audit.save(this.audit.create({id:randomUUID(),tenantId:null,userId:user.userId,actorUserId:user.userId,action:"device.updated",ipAddress:null}));
+  return saved;
+ }
+
 }
