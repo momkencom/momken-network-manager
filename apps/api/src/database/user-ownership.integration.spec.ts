@@ -118,8 +118,10 @@ describe("User-owned resources integration (SQLite)", () => {
     const createdA = await edge.createConnector(accountA, { name: "A edge", siteId: siteA.id, kind: "linux_go" });
     const createdB = await edge.createConnector(accountB, { name: "B edge", siteId: siteB.id, kind: "linux_go" });
     const connectors = dataSource!.getRepository((await import("./entities")).EdgeConnector);
-    await connectors.update({ id: createdA.connector.id }, { status: "active" });
-    await connectors.update({ id: createdB.connector.id }, { status: "active" });
+    const certificateIssuedAt = new Date();
+    const certificateExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await connectors.update({ id: createdA.connector.id }, { status: "active", certificateIssuedAt, certificateExpiresAt });
+    await connectors.update({ id: createdB.connector.id }, { status: "active", certificateIssuedAt, certificateExpiresAt });
     const deviceA = await devices.create(accountA, {
       name: "A device", siteId: siteA.id, connectorId: createdA.connector.id,
       vendor: "mikrotik", managementProtocol: "manual"
