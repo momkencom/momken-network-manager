@@ -17,7 +17,7 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
 
   beforeEach(() => {
     sites = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
-    connectors = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x) };
+    connectors = { findOneBy: jest.fn(), find: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x), createQueryBuilder: jest.fn(() => ({ update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 0 }) }) }) }) })) };
     tokens = { findOneBy: jest.fn(), create: jest.fn(x => x), save: jest.fn(async x => x), createQueryBuilder: jest.fn() };
     audit = { create: jest.fn(x => x), save: jest.fn(async x => x) };
     dataSource = { transaction: jest.fn() };
@@ -60,6 +60,13 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     sites.findOneBy.mockImplementation(async (where: any) => where.id === "site-a" ? site : { id: "site-b" });
     await expect(service.updateSite(user, "site-a", { slug: "site-b" })).rejects.toBeInstanceOf(ConflictException);
     expect(sites.save).not.toHaveBeenCalled();
+  });
+
+  it("reconciles expired certificates and stale heartbeats before listing connectors", async () => {
+    connectors.find.mockResolvedValue([]);
+    await service.listConnectors(user);
+    expect(connectors.createQueryBuilder).toHaveBeenCalledTimes(2);
+    expect(connectors.find).toHaveBeenCalledWith(expect.objectContaining({ where: { userId } }));
   });
 
   it("lists only connectors owned by the authenticated user", async () => {
