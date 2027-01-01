@@ -88,6 +88,9 @@ func tlsConfig(c Config) (*tls.Config, error) {
 	leaf, err := x509.ParseCertificate(cert.Certificate[0])
 	if err != nil { return nil, fmt.Errorf("parse connector certificate: %w", err) }
 	if err := verifyConnectorCertificate(leaf, c.ConnectorID); err != nil { return nil, err }
+	if _, err := leaf.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
+		return nil, fmt.Errorf("connector certificate is not trusted by configured CA: %w", err)
+	}
 	cert.Leaf = leaf
 	broker, _ := url.Parse(c.BrokerURL)
 	return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: broker.Hostname(), RootCAs: roots, Certificates: []tls.Certificate{cert}}, nil
@@ -100,6 +103,8 @@ func verifyConnectorCertificate(cert *x509.Certificate, connectorID string) erro
 	clientAuth := false
 	for _, usage := range cert.ExtKeyUsage { if usage == x509.ExtKeyUsageClientAuth { clientAuth = true } }
 	if !clientAuth { return errors.New("connector certificate is missing client authentication usage") }
+	if cert.IsCA { return errors.New("connector leaf certificate must not be a CA") }
+	if cert.KeyUsage&x509.KeyUsageDigitalSignature == 0 { return errors.New("connector certificate must allow digital signatures") }
 	if cert.Subject.CommonName != connectorID { return errors.New("connector certificate CN does not match configured connector ID") }
 	expected := "spiffe://mnm/connectors/" + connectorID
 	for _, uri := range cert.URIs { if uri.String() == expected { return nil } }
