@@ -79,7 +79,7 @@ describe("connector certificate validation", () => {
   it("accepts a trusted client certificate with exact identity and CSR key", async () => {
     expect(() => validateTrustRootPem(rootPem)).not.toThrow();
     const certificate = await validate(validLeaf);
-    expect(certificate.subject).toBe(\`CN=\${connectorId}\`);
+    expect(certificate.subject).toBe("CN=" + connectorId);
   });
 
   it("rejects malformed or self-signature-invalid PKCS#10 requests", async () => {
