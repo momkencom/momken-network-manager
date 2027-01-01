@@ -292,6 +292,8 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     connectors.findOneBy.mockResolvedValue({ id: connectorId, userId, status: "awaiting_certificate" });
     const token = {
       id: "token-1", connectorId, userId, consumedAt: new Date(),
+      certificateTokenHash: null as string | null,
+      certificateTokenExpiresAt: null as Date | null,
       certificateTokenConsumedAt: new Date(Date.now() - 31_000)
     };
     tokens.findOneBy.mockResolvedValue(token);
