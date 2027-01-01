@@ -10,3 +10,10 @@ export class CreateDeviceDto {
  @IsIn(MANAGEMENT_PROTOCOLS) managementProtocol!:ManagementProtocol;
  @IsOptional() @IsString() @Length(1,255) managementAddress?:string;
 }
+export class UpdateDeviceDto {
+ @IsOptional() @IsString() @Length(2,120) name?:string;
+ @IsOptional() @IsString() @Length(1,120) model?:string | null;
+ @IsOptional() @IsString() @Length(1,80) firmwareVersion?:string | null;
+ @IsOptional() @IsIn(MANAGEMENT_PROTOCOLS) managementProtocol?:ManagementProtocol;
+ @IsOptional() @IsString() @Length(1,255) managementAddress?:string | null;
+}
