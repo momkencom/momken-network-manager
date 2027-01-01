@@ -41,7 +41,7 @@ if [[ "$API_URL" != */api ]]; then
   echo "--api-url must end in /api." >&2
   exit 2
 fi
-for command in curl tar sha256sum install uname; do
+for command in curl tar sha256sum install uname python3; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 1; }
 done
 
@@ -80,8 +80,7 @@ if [[ -z "$BOOTSTRAP_TOKEN" ]]; then
 fi
 [[ -n "$BOOTSTRAP_TOKEN" ]] || { echo "Enrollment token is required." >&2; exit 1; }
 
-PAYLOAD="$(python3 -c 'import json,os; print(json.dumps({"bootstrapToken":os.environ["MNM_BOOTSTRAP_TOKEN"],"agentVersion":os.environ["MNM_AGENT_VERSION"]}))' \
-  MNM_BOOTSTRAP_TOKEN="$BOOTSTRAP_TOKEN" MNM_AGENT_VERSION="$VERSION")"
+PAYLOAD="$(MNM_BOOTSTRAP_TOKEN="$BOOTSTRAP_TOKEN" MNM_AGENT_VERSION="$VERSION" python3 -c 'import json,os; print(json.dumps({"bootstrapToken":os.environ["MNM_BOOTSTRAP_TOKEN"],"agentVersion":os.environ["MNM_AGENT_VERSION"]}))')"
 RESPONSE="$(curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d "$PAYLOAD" "$API_URL/edge/enroll")"
 unset BOOTSTRAP_TOKEN PAYLOAD MNM_BOOTSTRAP_TOKEN
 
