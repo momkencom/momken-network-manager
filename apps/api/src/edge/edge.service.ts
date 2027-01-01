@@ -230,7 +230,7 @@ export class EdgeService {
       issuingCa,
       caChain,
       mqttBrokerUrl: brokerUrl,
-      mqttServerCa: process.env.MNM_MQTT_SERVER_CA_PEM ?? "",
+      mqttServerCa: process.env.MNM_MQTT_SERVER_CA_PEM_BASE64 ? Buffer.from(process.env.MNM_MQTT_SERVER_CA_PEM_BASE64, "base64").toString("utf8") : "",
       agentVersion: connector.agentVersion
     };
   }
