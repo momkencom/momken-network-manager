@@ -144,19 +144,21 @@ export class EdgeService {
       throw new ConflictException("Connector is not awaiting a certificate");
     }
 
-    const vaultAddress = process.env.MNM_VAULT_ADDR?.replace(/\\/$/, "");
+    let vaultAddress: URL | null = null;
+    try { if (process.env.MNM_VAULT_ADDR) vaultAddress = new URL(process.env.MNM_VAULT_ADDR); } catch { /* invalid authority URL */ }
     const vaultToken = process.env.MNM_VAULT_TOKEN;
     const mount = process.env.MNM_VAULT_PKI_MOUNT ?? "pki";
     const role = process.env.MNM_VAULT_PKI_ROLE ?? "mnm-connectors";
     const brokerUrl = process.env.MNM_MQTT_BROKER_URL;
-    if (!vaultAddress || !vaultToken || !brokerUrl || !/^https:\\/\\//.test(vaultAddress) ||
+    if (!vaultAddress || vaultAddress.protocol !== "https:" || !vaultToken || !brokerUrl ||
+        !/^[a-zA-Z0-9_-]+$/.test(mount) || !/^[a-zA-Z0-9_-]+$/.test(role)) {
         !/^[a-zA-Z0-9_-]+$/.test(mount) || !/^[a-zA-Z0-9_-]+$/.test(role)) {
       throw new ServiceUnavailableException("Connector certificate authority is not configured");
     }
 
     let response: Response;
     try {
-      response = await fetch(`${vaultAddress}/v1/${mount}/sign/${role}`, {
+      response = await fetch(`${vaultAddress.origin}/v1/${mount}/sign/${role}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Vault-Token": vaultToken },
         body: JSON.stringify({
