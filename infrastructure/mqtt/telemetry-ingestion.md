@@ -19,7 +19,7 @@ This code does not configure or deploy a broker, provision the API subscriber ce
 
 ## Connector liveness and certificate expiry
 
-The API reconciles connector state when the authenticated account lists its connectors. A connector becomes `offline` when no authenticated heartbeat has been received within `CONNECTOR_HEARTBEAT_TIMEOUT_SECONDS` (default 90 seconds; accepted configuration range 30–3600). A certificate-issued connector that never sends its first heartbeat is also marked offline after the same timeout. Expired certificates move eligible connectors to `expired`; revoked connectors remain revoked. Telemetry ingestion and heartbeat transitions reject expired certificates even before the next dashboard reconciliation. A fresh, strictly newer heartbeat can recover an offline connector while its certificate remains valid.
+The API reconciles connector state when the authenticated account lists its connectors. A connector becomes `offline` when no authenticated heartbeat has been received within `CONNECTOR_HEARTBEAT_TIMEOUT_SECONDS` (default 90 seconds; accepted configuration range 30–3600). A certificate-issued connector that never sends its first heartbeat is also marked offline after the same timeout. Expired certificates move eligible connectors to `expired`; revoked connectors remain revoked. Telemetry ingestion and heartbeat transitions reject expired certificates and stale heartbeat sessions even before the next dashboard reconciliation. Device telemetry is accepted only while the connector's last authenticated heartbeat is within the configured timeout. A fresh, strictly newer heartbeat can recover an offline connector while its certificate remains valid.
 
 ## Certificate revocation enforcement at the broker
 
