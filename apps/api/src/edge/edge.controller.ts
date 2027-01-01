@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, Public, Roles, type AuthenticatedUser } from "../auth/auth.decorators";
-import { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto, UpdateSiteDto } from "./edge.dto";
+import { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto, IssueConnectorCertificateDto, UpdateSiteDto } from "./edge.dto";
 import { EdgeService } from "./edge.service";
 
 @Controller()
@@ -39,6 +39,12 @@ export class EdgeController {
   @Public()
   enroll(@Body() input: EnrollConnectorDto) {
     return this.edge.enroll(input);
+  }
+
+  @Post("edge/certificates/enroll")
+  @Public()
+  issueCertificate(@Body() input: IssueConnectorCertificateDto) {
+    return this.edge.issueConnectorCertificate(input);
   }
 
   @Post("edge/connectors/:id/revoke")
