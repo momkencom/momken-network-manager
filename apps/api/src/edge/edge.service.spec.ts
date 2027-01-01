@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { EdgeService } from "./edge.service";
 
@@ -121,6 +121,65 @@ describe("EdgeService user-owned enrollment lifecycle", () => {
     expect(result.nextStep).toBe("certificate_enrollment_required");
     expect(result.message).toContain("not yet trusted");
     expect(connector.agentVersion).toBe("1.2.3");
+  });
+
+  it("returns a short-lived certificate challenge after bootstrap enrollment", async () => {
+    tokens.findOneBy.mockResolvedValue({
+      id: "token-1", tokenHash, connectorId, userId, consumedAt: null,
+      expiresAt: new Date(Date.now() + 60000), certificateTokenHash: null,
+      certificateTokenExpiresAt: null, certificateTokenConsumedAt: null
+    });
+    const connector = {
+      id: connectorId, userId, tenantId: null, status: "pending_enrollment",
+      agentVersion: null, enrolledAt: null
+    };
+    dataSource.transaction.mockImplementation(async (callback: any) => callback({
+      createQueryBuilder: () => ({
+        update: () => ({ set: () => ({ where: () => ({ execute: async () => ({ affected: 1 }) }) }) })
+      }),
+      getRepository: (entity: any) => entity.name === "EdgeConnector"
+        ? { findOneBy: async () => connector, save: async (value: any) => value }
+        : { create: (value: any) => value, save: async (value: any) => value }
+    }));
+    const result = await service.enroll({ bootstrapToken: rawToken, agentVersion: "1.2.3" });
+    expect(result.certificateToken).toEqual(expect.any(String));
+    expect(result.certificateToken).toHaveLength(43);
+    expect(result.certificateTokenExpiresInSeconds).toBe(600);
+  });
+
+  it("rejects an invalid certificate enrollment token before contacting the CA", async () => {
+    tokens.findOneBy.mockResolvedValue(null);
+    await expect(service.issueConnectorCertificate({
+      certificateToken: "b".repeat(48),
+      csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
+    })).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it("fails closed when Vault PKI or the MQTT broker is not configured", async () => {
+    const previous = {
+      address: process.env.MNM_VAULT_ADDR,
+      token: process.env.MNM_VAULT_TOKEN,
+      broker: process.env.MNM_MQTT_BROKER_URL
+    };
+    delete process.env.MNM_VAULT_ADDR;
+    delete process.env.MNM_VAULT_TOKEN;
+    delete process.env.MNM_MQTT_BROKER_URL;
+    tokens.findOneBy.mockResolvedValue({
+      id: "token-1", tokenHash, connectorId, userId, consumedAt: new Date(),
+      certificateTokenConsumedAt: null,
+      certificateTokenExpiresAt: new Date(Date.now() + 60000)
+    });
+    connectors.findOneBy.mockResolvedValue({ id: connectorId, userId, status: "awaiting_certificate" });
+    try {
+      await expect(service.issueConnectorCertificate({
+        certificateToken: "c".repeat(48),
+        csr: "-----BEGIN CERTIFICATE REQUEST-----\\n" + "x".repeat(120) + "\\n-----END CERTIFICATE REQUEST-----"
+      })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    } finally {
+      if (previous.address) process.env.MNM_VAULT_ADDR = previous.address; else delete process.env.MNM_VAULT_ADDR;
+      if (previous.token) process.env.MNM_VAULT_TOKEN = previous.token; else delete process.env.MNM_VAULT_TOKEN;
+      if (previous.broker) process.env.MNM_MQTT_BROKER_URL = previous.broker; else delete process.env.MNM_MQTT_BROKER_URL;
+    }
   });
 
   it("rejects a concurrent replay when the atomic token claim affects no row", async () => {
