@@ -48,8 +48,8 @@ export class TelemetryService {
   async markConnectorHeartbeat(connectorId: string, observedAt: Date): Promise<void> {
     const connector = await this.connectors.findOneBy({ id: connectorId });
     if (!connector || !connector.userId ||
-        (connector.status !== "certificate_issued" && connector.status !== "active") ||
-        !connector.certificateIssuedAt) {
+        (connector.status !== "certificate_issued" && connector.status !== "active" && connector.status !== "offline") ||
+        !connector.certificateIssuedAt || !connector.certificateExpiresAt || connector.certificateExpiresAt.getTime() <= Date.now()) {
       throw new Error("Connector is not eligible to report an authenticated heartbeat");
     }
     const observedTime = observedAt.getTime();
@@ -58,9 +58,13 @@ export class TelemetryService {
         (connector.lastHeartbeatAt && observedTime <= connector.lastHeartbeatAt.getTime())) {
       throw new Error("Connector heartbeat timestamp is stale, invalid, or out of order");
     }
-    connector.lastHeartbeatAt = observedAt;
-    connector.status = "active";
-    await this.connectors.save(connector);
+    const updated = await this.connectors.createQueryBuilder().update(EdgeConnector)
+      .set({ lastHeartbeatAt: observedAt, status: "active" })
+      .where("id = :connectorId AND user_id = :userId AND status IN (:...statuses) AND certificate_expires_at > :now AND (last_heartbeat_at IS NULL OR last_heartbeat_at < :observedAt)", {
+        connectorId, userId: connector.userId, statuses: ["certificate_issued", "active", "offline"],
+        now: new Date(), observedAt
+      }).execute();
+    if (updated.affected !== 1) throw new Error("Connector heartbeat was concurrently superseded or connector is no longer eligible");
   }
 
   history(user: AuthenticatedUser, deviceId: string, limit = 100) {
