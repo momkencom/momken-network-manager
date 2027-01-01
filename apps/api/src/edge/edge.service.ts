@@ -255,10 +255,12 @@ export class EdgeService {
       connector.status = "revoked";
       connector.certificateRevocationStatus = connector.certificateSerialNumber ? "pending" : null;
       await this.connectors.save(connector);
-      await this.tokens.createQueryBuilder().update().set({ consumedAt: new Date(), certificateTokenConsumedAt: new Date() })
-        .where("connector_id = :connectorId AND (consumed_at IS NULL OR certificate_token_consumed_at IS NULL)", { connectorId }).execute();
       await this.writeAudit(user.userId, "connector.revoked");
     }
+
+    // Repeated revoke requests also invalidate any outstanding enrollment challenges.
+    await this.tokens.createQueryBuilder().update().set({ consumedAt: new Date(), certificateTokenConsumedAt: new Date() })
+      .where("connector_id = :connectorId AND (consumed_at IS NULL OR certificate_token_consumed_at IS NULL)", { connectorId }).execute();
 
     if (connector.certificateSerialNumber && connector.certificateRevocationStatus === "pending") {
       const revoked = await this.revokeVaultCertificate(connector.certificateSerialNumber);
