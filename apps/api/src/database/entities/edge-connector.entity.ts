@@ -3,7 +3,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from "typeorm"
 const DATE_COLUMN_TYPE: "timestamp" | "datetime" = process.env.DB_TYPE === "postgres" || process.env.DB_TYPE === "mysql" || process.env.DB_TYPE === "mariadb" || (process.env.NODE_ENV === "production" && !process.env.DB_TYPE) ? "timestamp" : "datetime";
 
 export type ConnectorKind = "linux_go" | "mikrotik_routeros";
-export type ConnectorStatus = "pending_enrollment" | "awaiting_certificate" | "certificate_issued" | "active" | "revoked";
+export type ConnectorStatus = "pending_enrollment" | "awaiting_certificate" | "certificate_issued" | "active" | "offline" | "expired" | "revoked";
 
 @Entity({ name: "edge_connectors" })
 @Index("ix_edge_connectors_tenant_site", ["tenantId", "siteId"])
