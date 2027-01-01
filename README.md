@@ -82,7 +82,7 @@ Connector enrollment JSON: `bootstrapToken` and optional `agentVersion`. Site cr
 2. Copy the one-time enrollment token immediately; it is displayed only once and expires.
 3. On the Linux host (systemd required; Ubuntu/Debian and other systemd distributions), run the installer command shown in the dashboard. It supports Linux `amd64` and `arm64`.
 4. The installer downloads the selected GitHub Release binary, verifies its published SHA-256 checksum, installs a restricted `mnm-connector` system user and hardened systemd unit, then redeems the token over HTTPS. The token is entered through a hidden prompt and is not stored in the environment file.
-5. Check the service with `systemctl status mnm-connector` and its local health endpoint at `http://127.0.0.1:8081/healthz` (bound to loopback only).
+5. Check the service with `systemctl status mnm-connector` and its local health endpoint at `http://127.0.0.1:8081/healthz` (process liveness, bound to loopback only) and `http://127.0.0.1:8081/readyz` (HTTP 200 only after MQTT CONNACK; HTTP 503 while awaiting certificates, connecting, or disconnected).
 
 The current enrollment API intentionally transitions the connector to `awaiting_certificate`. The systemd service and local health endpoint can run, but MQTT/mTLS remains inactive until the platform issues the connector-specific CA-signed client certificate and broker configuration. Do not expose the local health port publicly. The release workflow publishes Linux `amd64` and `arm64` archives plus `SHA256SUMS` when a `v*.*.*` tag is pushed. A checksum detects archive corruption; it is not a cryptographic release signature.
 
