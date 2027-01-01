@@ -50,6 +50,11 @@ export function ConnectorsPage() {
     catch { toast.error('تعذر النسخ تلقائياً. حدد الرمز وانسخه يدوياً.') }
   }
 
+  async function copyInstallCommand() {
+    try { await navigator.clipboard.writeText(installCommand); toast.success('تم نسخ أمر التثبيت') }
+    catch { toast.error('تعذر نسخ أمر التثبيت تلقائياً') }
+  }
+
   return (
     <PageShell title='الموصلات الطرفية' description='إدارة الوكلاء الآمنين الذين يربطون مواقع الشبكة بالمنصة.'
       actions={<>{isAdmin && <Button onClick={() => setOpen(true)} disabled={!sites.data?.length}><Plus className='me-2 size-4' /> تسجيل موصل</Button>}<Button variant='outline' size='icon' aria-label='تحديث الموصلات' onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw className={`size-4 ${query.isFetching ? 'animate-spin' : ''}`} /></Button></>}
