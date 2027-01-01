@@ -1,9 +1,9 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, feature/mnm-clients-users-implementation]
   pull_request:
-    branches: [main]
+    branches: [main, feature/mnm-clients-users-implementation]
 permissions:
   contents: read
 concurrency:
