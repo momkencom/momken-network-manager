@@ -79,7 +79,13 @@ func TestTLSConfigRequiresClientCertificateSignedByConfiguredCA(t *testing.T) {
  keyDER := x509.MarshalPKCS1PrivateKey(clientKey)
  write(keyPath,&pem.Block{Type:"RSA PRIVATE KEY",Bytes:keyDER})
  config := Config{BrokerURL:"mqtts://broker.example:8883",ConnectorID:"c-123",CAFile:caPath,CertFile:certPath,KeyFile:keyPath}
- if _, err := tlsConfig(config); err != nil { t.Fatalf("trusted client certificate rejected: %v",err) }
+ tlsSettings, err := tlsConfig(config)
+ if err != nil { t.Fatalf("trusted client certificate rejected: %v",err) }
+ if tlsSettings.RootCAs != nil { t.Fatal("client issuer CA must not implicitly replace system broker trust roots") }
+ config.BrokerCAFile = caPath
+ tlsSettings, err = tlsConfig(config)
+ if err != nil { t.Fatalf("separate broker CA rejected: %v",err) }
+ if tlsSettings.RootCAs == nil { t.Fatal("configured broker CA was not loaded") }
 
  rogueKey, err := rsa.GenerateKey(rand.Reader,2048)
  if err != nil { t.Fatal(err) }
