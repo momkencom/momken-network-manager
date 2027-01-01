@@ -54,7 +54,16 @@ export class EdgeService {
     return this.sites.find({ where: { userId: user.userId }, order: { createdAt: "DESC" } });
   }
 
-  listConnectors(user: AuthenticatedUser) {
+  async listConnectors(user: AuthenticatedUser) {
+    const now = new Date();
+    const timeoutSeconds = this.heartbeatTimeoutSeconds();
+    const staleBefore = new Date(now.getTime() - timeoutSeconds * 1000);
+    await this.connectors.createQueryBuilder().update(EdgeConnector).set({ status: "expired" })
+      .where("user_id = :userId AND status IN (:...statuses) AND certificate_expires_at IS NOT NULL AND certificate_expires_at <= :now",
+        { userId: user.userId, statuses: ["certificate_issued", "active", "offline"], now }).execute();
+    await this.connectors.createQueryBuilder().update(EdgeConnector).set({ status: "offline" })
+      .where("user_id = :userId AND status = :active AND last_heartbeat_at IS NOT NULL AND last_heartbeat_at < :staleBefore AND (certificate_expires_at IS NULL OR certificate_expires_at > :now)",
+        { userId: user.userId, active: "active", staleBefore, now }).execute();
     return this.connectors.find({
       where: { userId: user.userId },
       select: ["id", "userId", "siteId", "name", "kind", "status", "agentVersion", "lastHeartbeatAt", "enrolledAt", "certificateSerialNumber", "certificateIssuedAt", "certificateExpiresAt", "createdAt"],
@@ -247,6 +256,11 @@ export class EdgeService {
       .where("connector_id = :connectorId AND (consumed_at IS NULL OR certificate_token_consumed_at IS NULL)", { connectorId }).execute();
     await this.writeAudit(user.userId, "connector.revoked");
     return { id: connector.id, status: connector.status };
+  }
+
+  private heartbeatTimeoutSeconds(): number {
+    const configured = Number(process.env.CONNECTOR_HEARTBEAT_TIMEOUT_SECONDS ?? 90);
+    return Number.isInteger(configured) && configured >= 30 && configured <= 3600 ? configured : 90;
   }
 
   private enrollmentTtlSeconds(): number {
