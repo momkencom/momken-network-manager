@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, Public, Roles, type AuthenticatedUser } from "../auth/auth.decorators";
-import { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto } from "./edge.dto";
+import { CreateConnectorDto, CreateSiteDto, EnrollConnectorDto, UpdateSiteDto } from "./edge.dto";
 import { EdgeService } from "./edge.service";
 
 @Controller()
@@ -11,6 +11,12 @@ export class EdgeController {
   @Roles("client_admin", "operator")
   createSite(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateSiteDto) {
     return this.edge.createSite(user, input);
+  }
+
+  @Patch("sites/:id")
+  @Roles("client_admin", "operator")
+  updateSite(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: UpdateSiteDto) {
+    return this.edge.updateSite(user, id, input);
   }
 
   @Get("sites")
