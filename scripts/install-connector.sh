@@ -36,7 +36,7 @@ if [[ ! "$API_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/api$ ]]; then
   echo "--api-url must be https://host[:port]/api." >&2
   exit 2
 fi
-for command in curl tar sha256sum install uname python3; do
+for command in curl tar sha256sum install uname python3 useradd id; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 1; }
 done
 
@@ -75,8 +75,8 @@ if [[ -z "$BOOTSTRAP_TOKEN" ]]; then
 fi
 [[ -n "$BOOTSTRAP_TOKEN" ]] || { echo "Enrollment token is required." >&2; exit 1; }
 
-PAYLOAD="$(MNM_BOOTSTRAP_TOKEN="$BOOTSTRAP_TOKEN" MNM_AGENT_VERSION="$VERSION" python3 -c 'import json,os; print(json.dumps({"bootstrapToken":os.environ["MNM_BOOTSTRAP_TOKEN"],"agentVersion":os.environ["MNM_AGENT_VERSION"]}))')"
-RESPONSE="$(curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d "$PAYLOAD" "$API_URL/edge/enroll")"
+PAYLOAD="$(printf '%s\\n%s' "$BOOTSTRAP_TOKEN" "$VERSION" | python3 -c 'import json,sys; token,version=sys.stdin.read().splitlines(); print(json.dumps({"bootstrapToken":token,"agentVersion":version}))')"
+RESPONSE="$(printf '%s' "$PAYLOAD" | curl -fsS --retry 2 --retry-delay 1 -H 'Content-Type: application/json' -d @- "$API_URL/edge/enroll")"
 unset BOOTSTRAP_TOKEN PAYLOAD MNM_BOOTSTRAP_TOKEN
 
 CONNECTOR_ID="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("connectorId",""))')"
