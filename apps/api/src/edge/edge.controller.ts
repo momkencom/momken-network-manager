@@ -47,6 +47,12 @@ export class EdgeController {
     return this.edge.issueConnectorCertificate(input);
   }
 
+  @Post("edge/connectors/:id/certificate-challenge")
+  @Roles("client_admin")
+  reissueCertificateChallenge(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.edge.reissueCertificateChallenge(user, id);
+  }
+
   @Post("edge/connectors/:id/revoke")
   @Roles("client_admin")
   revoke(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
