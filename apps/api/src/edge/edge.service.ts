@@ -212,6 +212,7 @@ export class EdgeService {
       if (!current || current.status !== "awaiting_certificate") {
         throw new ConflictException("Connector is no longer awaiting a certificate");
       }
+      current.status = "certificate_issued";
       current.certificateSerialNumber = issued.serialNumber;
       current.certificateIssuedAt = new Date();
       current.certificateExpiresAt = new Date(issued.validTo);
@@ -224,7 +225,7 @@ export class EdgeService {
 
     return {
       connectorId: connector.id,
-      status: "awaiting_certificate",
+      status: "certificate_issued",
       certificate: certificatePem,
       issuingCa,
       caChain,
