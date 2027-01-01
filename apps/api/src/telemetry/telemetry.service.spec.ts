@@ -36,7 +36,7 @@ describe("TelemetryService user ownership", () => {
   };
 
   it("derives sample ownership from the persisted connector and device relationship", async () => {
-    const connector = { id: "connector-a", userId: ownerId, siteId: "site-a", status: "active" };
+    const connector = { id: "connector-a", userId: ownerId, siteId: "site-a", status: "active", certificateExpiresAt: new Date(Date.now() + 60_000) };
     const device = { id: "device-a", userId: ownerId, siteId: "site-a", connectorId: "connector-a" };
     connectors.findOneBy.mockResolvedValue(connector);
     devices.findOneBy.mockResolvedValue(device);
