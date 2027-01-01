@@ -7,12 +7,12 @@ import { validateConnectorCsr, validateIssuedConnectorCertificate } from "./cert
 describe("connector certificate validation", () => {
   const connectorId = "connector-1";
   let directory: string;
-  let rootPem: string;
+  let rootPem: string;\n  let otherRootPem: string;
   let csr: string;
   let otherCsr: string;
   let validLeaf: string;
   let wrongSanLeaf: string;
-  let serverAuthLeaf: string;
+  let serverAuthLeaf: string;\n  let wrongCnLeaf: string;\n  let noDigitalSignatureLeaf: string;
 
   const run = (args: string[]) => execFileSync("openssl", args, { cwd: directory, stdio: "pipe" });
   const sign = (name: string, extensions: string) => {
@@ -28,7 +28,7 @@ describe("connector certificate validation", () => {
       "-days", "2", "-subj", "/CN=MNM Test Root",
       "-addext", "basicConstraints=critical,CA:TRUE",
       "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
-    rootPem = readFileSync(join(directory, "root.crt"), "utf8");
+    rootPem = readFileSync(join(directory, "root.crt"), "utf8");\n    run(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "other-root.key", "-out", "other-root.crt",\n      "-days", "2", "-subj", "/CN=Untrusted Root",\n      "-addext", "basicConstraints=critical,CA:TRUE",\n      "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);\n    otherRootPem = readFileSync(join(directory, "other-root.crt"), "utf8");
     run(["req", "-newkey", "rsa:2048", "-nodes", "-keyout", "connector.key", "-out", "request.csr",
       "-subj", `/CN=${connectorId}`]);
     run(["req", "-newkey", "rsa:2048", "-nodes", "-keyout", "other.key", "-out", "other.csr",
@@ -43,7 +43,7 @@ describe("connector certificate validation", () => {
     ].join("\n");
     validLeaf = sign("valid.crt", extensions);
     wrongSanLeaf = sign("wrong-san.crt", extensions.replace(connectorId, "another-connector"));
-    serverAuthLeaf = sign("server-auth.crt", extensions.replace("clientAuth", "serverAuth"));
+    serverAuthLeaf = sign("server-auth.crt", extensions.replace("clientAuth", "serverAuth"));\n    wrongCnLeaf = sign("wrong-cn.crt", extensions);\n    noDigitalSignatureLeaf = sign("no-digital-signature.crt", extensions.replace("digitalSignature", "keyEncipherment"));
   });
 
   afterAll(() => rmSync(directory, { recursive: true, force: true }));
@@ -74,7 +74,7 @@ describe("connector certificate validation", () => {
     await expect(validate(validLeaf, otherCsr)).rejects.toThrow();
   });
 
-  it("rejects a certificate with a different SPIFFE URI SAN", async () => {
+  it("rejects a certificate with a different common name", async () => {\n    const wrongCnCsr = readFileSync(join(directory, "wrong-cn.csr"), "utf8");\n    await expect(validate(wrongCnLeaf, wrongCnCsr)).rejects.toThrow();\n  });\n\n  it("rejects a certificate without digitalSignature key usage", async () => {\n    await expect(validate(noDigitalSignatureLeaf)).rejects.toThrow();\n  });\n\n  it("rejects a certificate with a different SPIFFE URI SAN", async () => {
     await expect(validate(wrongSanLeaf)).rejects.toThrow();
   });
 
