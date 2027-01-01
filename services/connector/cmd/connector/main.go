@@ -19,7 +19,7 @@ func main() {
 	if port == "" {
 		port = "8081"
 	}
-	server := &http.Server{Addr: ":" + port, Handler: health.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: "127.0.0.1:" + port, Handler: health.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
