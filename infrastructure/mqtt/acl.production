@@ -3,3 +3,7 @@
 pattern write mnm/connectors/%u/telemetry/#
 pattern write mnm/connectors/%u/status
 pattern read mnm/connectors/%u/commands/#
+
+# The API subscriber certificate CN is mnm-api-telemetry-ingestion.
+user mnm-api-telemetry-ingestion
+topic read mnm/connectors/+/telemetry/#
