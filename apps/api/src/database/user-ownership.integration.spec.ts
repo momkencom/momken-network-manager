@@ -120,7 +120,7 @@ describe("User-owned resources integration (SQLite)", () => {
     const connectors = dataSource!.getRepository((await import("./entities")).EdgeConnector);
     const certificateIssuedAt = new Date();
     const certificateExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    await connectors.update({ id: createdA.connector.id }, { status: "active", certificateIssuedAt, certificateExpiresAt });
+    await connectors.update({ id: createdA.connector.id }, { status: "active", certificateIssuedAt, certificateExpiresAt, lastHeartbeatAt: new Date() });
     await connectors.update({ id: createdB.connector.id }, { status: "active", certificateIssuedAt, certificateExpiresAt });
     const deviceA = await devices.create(accountA, {
       name: "A device", siteId: siteA.id, connectorId: createdA.connector.id,
